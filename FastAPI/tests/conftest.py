@@ -17,7 +17,7 @@ def fake_models(monkeypatch):
     loader.processor.batch_decode = lambda ids, skip_special_tokens: [TEXT]
     loader.model = types.SimpleNamespace(generate=lambda values: None)
     loader.device = "cpu"
-    loader.reader = types.SimpleNamespace(readtext=lambda image: [([[-3, -2], [50, 0], [50, 20], [0, 20]], TEXT, 0.99)])
+    loader.reader = types.SimpleNamespace(readtext=lambda image, canvas_size: [([[-3, -2], [50, 0], [50, 20], [0, 20]], TEXT, 0.99)])
     font = types.ModuleType("model.font_loader")
     font.predict_font = lambda image: None
     torch = types.ModuleType("torch")

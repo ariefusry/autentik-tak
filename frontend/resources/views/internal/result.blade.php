@@ -12,7 +12,7 @@
   @include('components.animated-background', ['showWatermark' => false])
 
   <div class="container mx-auto px-6 relative z-10">
-    <div class="max-w-2xl mx-auto glass-card-strong rounded-2xl p-8 mb-16">
+    <div id="internalResult" data-status="{{ $status }}" class="max-w-2xl mx-auto glass-card-strong rounded-2xl p-8 mb-16">
       <h1 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">{{ __('internal.resultTitle') }}</h1>
       <p role="status" class="text-3xl font-extrabold {{ $color }}">{{ $certificate->status_text }}</p>
 
@@ -26,6 +26,9 @@
 
       <div class="mt-8">
         @include('partials.checks')
+        @if (in_array($status, ['pending', 'failed']))
+          <p class="pt-3 border-t border-gray-200 dark:border-gray-700 text-sm text-gray-600 dark:text-gray-300">{{ __($status === 'pending' ? 'internal.reading' : 'results.failedDesc') }}</p>
+        @endif
       </div>
 
       @if ($status === 'verified')
@@ -36,6 +39,17 @@
   </div>
 </div>
 @if ($status === 'pending')
-<script>setTimeout(() => window.location.reload(), 5000);</script>
+<script>
+  // Ask in the background and swap the card once, so the page never reloads
+  const timer = setInterval(async () => {
+    const response = await fetch(window.location.href).catch(() => null);
+    if (!response?.ok) return;
+    const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const result = page.getElementById('internalResult');
+    if (!result || result.dataset.status === 'pending') return;
+    clearInterval(timer);
+    document.getElementById('internalResult').replaceWith(result);
+  }, 4000);
+</script>
 @endif
 @endsection

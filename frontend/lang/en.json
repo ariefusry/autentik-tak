@@ -373,10 +373,10 @@
     "results.reason_search_unavailable": "The search is currently unavailable.",
     "results.reason_tamper_not_checked": "The tampering check is not available yet.",
     "internal.title": "Check an internal certificate",
-    "internal.subtitle": "Compare a Telkom event certificate with its attendance list. No login needed.",
-    "internal.file": "Certificate file",
-    "internal.fileHint": "JPG, PNG or PDF, up to 5 MB.",
-    "internal.submit": "Check certificate",
+    "internal.subtitle": "Check attendance at a Telkom event, or upload the certificate to check whether it is authentic. No login needed.",
+    "internal.file": "Certificate file (optional)",
+    "internal.fileHint": "Leave empty to check attendance only. Upload a JPG, PNG or PDF (up to 5 MB) to check whether the certificate is authentic.",
+    "internal.submit": "Check",
     "internal.guestPrivacy": "Without a login, the file is deleted after the check and the result is kept for one day.",
     "internal.resultTitle": "Internal certificate result",
     "internal.ownerNote": "The certificate matches the attendance list. This does not prove that the uploader owns it.",
@@ -395,5 +395,9 @@
     "results.checkStatus_tamper_pass": "No signs",
     "results.checkStatus_tamper_fail": "Signs found",
     "results.checkStatus_tamper_unclear": "Unclear",
-    "results.checkStatus_tamper_skipped": "Not checked"
+    "results.checkStatus_tamper_skipped": "Not checked",
+    "internal.present": "Recorded as present",
+    "internal.notPresent": "Not recorded as present",
+    "internal.presentNote": "This is attendance only. Upload the certificate to check whether the file is authentic.",
+    "internal.reading": "The certificate is being read. This usually takes under a minute."
 }

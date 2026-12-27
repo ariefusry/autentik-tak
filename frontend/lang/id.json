@@ -373,10 +373,10 @@
     "results.reason_search_unavailable": "Pencarian sedang tidak tersedia.",
     "results.reason_tamper_not_checked": "Pemeriksaan timpaan belum tersedia.",
     "internal.title": "Cek sertifikat internal",
-    "internal.subtitle": "Cocokkan sertifikat kegiatan Telkom dengan daftar hadirnya. Tidak perlu login.",
-    "internal.file": "Berkas sertifikat",
-    "internal.fileHint": "JPG, PNG, atau PDF, paling besar 5 MB.",
-    "internal.submit": "Cek sertifikat",
+    "internal.subtitle": "Cek kehadiran di kegiatan Telkom, atau unggah sertifikatnya untuk memeriksa keasliannya. Tidak perlu login.",
+    "internal.file": "Berkas sertifikat (opsional)",
+    "internal.fileHint": "Kosongkan untuk cek kehadiran saja. Unggah JPG, PNG, atau PDF (paling besar 5 MB) untuk memeriksa keaslian sertifikatnya.",
+    "internal.submit": "Cek",
     "internal.guestPrivacy": "Tanpa login, berkas dihapus setelah dicek dan hasilnya disimpan satu hari.",
     "internal.resultTitle": "Hasil cek sertifikat internal",
     "internal.ownerNote": "Sertifikat cocok dengan daftar hadir. Hasil ini tidak membuktikan bahwa pengunggah adalah pemilik sertifikat.",
@@ -395,5 +395,9 @@
     "results.checkStatus_tamper_pass": "Tidak ada tanda",
     "results.checkStatus_tamper_fail": "Ada tanda",
     "results.checkStatus_tamper_unclear": "Belum jelas",
-    "results.checkStatus_tamper_skipped": "Belum dicek"
+    "results.checkStatus_tamper_skipped": "Belum dicek",
+    "internal.present": "Tercatat hadir",
+    "internal.notPresent": "Tidak tercatat hadir",
+    "internal.presentNote": "Ini hanya kehadiran. Unggah sertifikatnya untuk memeriksa apakah berkasnya asli.",
+    "internal.reading": "Sertifikat sedang dibaca. Biasanya selesai dalam satu menit."
 }

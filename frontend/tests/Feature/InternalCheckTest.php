@@ -185,4 +185,23 @@ class InternalCheckTest extends TestCase
         $this->actingAs(User::factory()->create())->get($url)->assertNotFound();
         $this->actingAs(User::factory()->create(['role' => 'admin']))->get($url)->assertOk();
     }
+
+    public function test_attendance_is_answered_at_once_without_a_file(): void
+    {
+        foreach (['111' => 'Tercatat hadir', '222' => 'Tidak tercatat hadir', '999' => 'Tidak tercatat hadir'] as $nim => $label) {
+            $this->followingRedirects()->post('/cek-internal', ['event_id' => $this->event->id, 'nim' => (string) $nim])
+                ->assertOk()->assertSee($label)->assertDontSee('Budi Santoso')->assertDontSee('Asli');
+        }
+
+        Queue::assertNothingPushed();
+        $this->assertSame(0, Certificate::count());
+    }
+
+    public function test_attendance_is_shown_while_the_file_is_being_read(): void
+    {
+        $certificate = $this->submit();
+
+        $this->get("/cek-internal/hasil/{$certificate->public_token}")->assertOk()
+            ->assertSee('Dalam Proses Verifikasi')->assertSee('NIM tercatat hadir')->assertSee('sedang dibaca');
+    }
 }
