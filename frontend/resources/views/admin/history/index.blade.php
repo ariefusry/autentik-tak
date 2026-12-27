@@ -131,15 +131,15 @@
                     @endphp
                     @if($status === 'verified' || $status === 'valid')
                       <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400">
-                        {{ __('results.verified') }}
+                        {{ $certificate->status_text }}
                       </span>
                     @elseif($status === 'suspicious')
                       <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-400">
-                        {{ __('results.suspicious') }}
+                        {{ $certificate->status_text }}
                       </span>
                     @else
                       <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400">
-                        {{ __('results.notVerified') }}
+                        {{ $certificate->status_text }}
                       </span>
                     @endif
                   </td>

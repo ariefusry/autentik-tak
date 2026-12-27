@@ -117,16 +117,16 @@
                               </span>
                           @elseif($history->overall_status === 'verified')
                               <span class="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400 rounded-full text-sm font-semibold">
-                                  {{ __('results.verified') }}
+                                  {{ $history->status_text }}
                               </span>
                           @elseif($history->overall_status === 'suspicious')
                               <span class="px-3 py-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-400 rounded-full text-sm font-semibold flex items-center gap-2">
                                   <i data-lucide="alert-triangle" style="width:14px;height:14px"></i>
-                                  {{ __('results.suspicious') }}
+                                  {{ $history->status_text }}
                               </span>
                           @else
                               <span class="px-3 py-1 bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400 rounded-full text-sm font-semibold">
-                                  {{ __('results.notVerified') }}
+                                  {{ $history->status_text }}
                               </span>
                           @endif
 
@@ -134,19 +134,19 @@
                             <span class="px-3 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-full text-sm">
                               {{ __('results.pendingDesc') }}
                             </span>
-                          @elseif($history->final_score && $history->final_score >= 0)
+                          @elseif($history->certificate_type === 'external' && $history->final_score >= 0)
                             {{-- Confidence badge color matches status --}}
                             @if($history->overall_status === 'verified')
                               <span class="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400 rounded-full text-sm font-semibold">
-                                {{ __('history.confidence') }}: {{ round($history->final_score) }}%
+                                {{ __('results.textMatchAverage') }}: {{ round($history->final_score) }}%
                               </span>
                             @elseif($history->overall_status === 'suspicious')
                               <span class="px-3 py-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-400 rounded-full text-sm font-semibold">
-                                {{ __('history.confidence') }}: {{ round($history->final_score) }}%
+                                {{ __('results.textMatchAverage') }}: {{ round($history->final_score) }}%
                               </span>
                             @else
                               <span class="px-3 py-1 bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400 rounded-full text-sm font-semibold">
-                                {{ __('history.confidence') }}: {{ round($history->final_score) }}%
+                                {{ __('results.textMatchAverage') }}: {{ round($history->final_score) }}%
                               </span>
                             @endif
                           @endif

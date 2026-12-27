@@ -1,0 +1,159 @@
+"""Aturan putusan sertifikat eksternal. Tanpa model ML supaya mudah diuji."""
+import os
+import re
+from datetime import date
+
+from rapidfuzz import fuzz, process
+
+ASLI = "asli"
+PALSU = "palsu"
+TIDAK_PASTI = "tidak_pasti"
+
+TEXT_PASS = float(os.getenv("TEXT_MATCH_PASS", "85"))
+TEXT_FAIL = float(os.getenv("TEXT_MATCH_FAIL", "60"))
+MIN_TEXT_CHARS = 3
+
+MONTHS = {
+    "januari": 1, "january": 1, "jan": 1,
+    "februari": 2, "february": 2, "feb": 2,
+    "maret": 3, "march": 3, "mar": 3,
+    "april": 4, "apr": 4,
+    "mei": 5, "may": 5,
+    "juni": 6, "june": 6, "jun": 6,
+    "juli": 7, "july": 7, "jul": 7,
+    "agustus": 8, "august": 8, "agu": 8, "aug": 8,
+    "september": 9, "sep": 9, "sept": 9,
+    "oktober": 10, "october": 10, "okt": 10, "oct": 10,
+    "november": 11, "nov": 11,
+    "desember": 12, "december": 12, "des": 12, "dec": 12,
+}
+
+
+def _check(key, status, code, score=None):
+    return {"key": key, "status": status, "code": code, "score": score}
+
+
+def _normalize(text):
+    return " ".join(re.findall(r"\w+", (text or "").casefold()))
+
+
+def text_score(haystack, value):
+    """Kemiripan 0-100 antara value dan bagian haystack yang paling mirip."""
+    haystack, value = _normalize(haystack), _normalize(value)
+    if not haystack or not value:
+        return 0.0
+    # Spasi di kedua sisi mencegah "ani" cocok di tengah kata lain.
+    haystack, value = f" {haystack} ", f" {value} "
+    if len(haystack) < len(value):
+        return float(fuzz.ratio(haystack, value))
+    return float(fuzz.partial_ratio(value, haystack))
+
+
+def check_text(key, ocr_text, value):
+    if len(_normalize(value).replace(" ", "")) < MIN_TEXT_CHARS:
+        return _check(key, "unclear", "value_too_short", 0.0)
+    if not _normalize(ocr_text):
+        return _check(key, "unclear", "ocr_empty", 0.0)
+    score = round(text_score(ocr_text, value), 1)
+    if score >= TEXT_PASS:
+        return _check(key, "pass", "text_match", score)
+    if score < TEXT_FAIL:
+        return _check(key, "fail", "text_mismatch", score)
+    return _check(key, "unclear", "text_partial", score)
+
+
+def _month(word):
+    word = word.casefold()
+    if word in MONTHS:
+        return MONTHS[word]
+    if len(word) < 4:
+        return None
+    # Toleransi salah baca OCR, misalnya "0ktober".
+    hit = process.extractOne(word, [m for m in MONTHS if len(m) >= 4], scorer=fuzz.ratio, score_cutoff=80)
+    return MONTHS[hit[0]] if hit else None
+
+
+def find_dates(text):
+    """Semua tanggal lengkap di teks, format Indonesia maupun Inggris."""
+    text = text or ""
+    raw = []
+    for y, m, d in re.findall(r"\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b", text):
+        raw.append((y, int(m), d))
+    for d, m, y in re.findall(r"\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b", text):
+        raw.append((y, int(m), d))
+    for d, m, y in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(\w{3,9})\.?,?\s+(\d{4})\b", text):
+        raw.append((y, _month(m), d))
+    for m, d, y in re.findall(r"\b(\w{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b", text):
+        raw.append((y, _month(m), d))
+
+    found = set()
+    for y, m, d in raw:
+        try:
+            found.add(date(int(y), m, int(d)))
+        except (TypeError, ValueError):
+            continue
+    return found
+
+
+def check_date(ocr_text, event_date):
+    if event_date is None:
+        return _check("date", "unclear", "date_not_given")
+    found = find_dates(ocr_text)
+    if not found:
+        return _check("date", "unclear", "date_not_read")
+    if event_date in found:
+        return _check("date", "pass", "date_match")
+    return _check("date", "fail", "date_mismatch")
+
+
+def check_event_evidence(results, event_names, organizer, event_date):
+    """Bukti acara: satu hasil harus memuat nama acara, penyelenggara, dan tahunnya.
+
+    results None berarti pencarian gagal, bukan berarti acara tidak ada.
+    """
+    if results is None:
+        return _check("event_evidence", "unclear", "search_unavailable"), []
+    if not results:
+        return _check("event_evidence", "unclear", "search_empty"), []
+
+    names = [n for n in event_names if len(_normalize(n).replace(" ", "")) >= MIN_TEXT_CHARS]
+    supporting = []
+    for index, item in enumerate(results):
+        text = f"{item.get('title') or ''} {item.get('description') or ''}"
+        same_event = any(text_score(text, n) >= TEXT_PASS for n in names)
+        same_organizer = check_text("organizer", text, organizer)["status"] == "pass"
+        same_year = event_date is not None and str(event_date.year) in re.findall(r"\b\d{4}\b", text)
+        if same_event and same_organizer and same_year:
+            supporting.append(index)
+    if supporting:
+        return _check("event_evidence", "pass", "evidence_found"), supporting
+    return _check("event_evidence", "unclear", "evidence_not_found"), []
+
+
+def decide(checks):
+    """Data yang tidak cocok bisa sekadar salah ketik, jadi bukan bukti pemalsuan.
+
+    "palsu" hanya keluar dari bukti pada berkasnya sendiri (cek timpaan).
+    """
+    status = {c["key"]: c["status"] for c in checks}
+    if status.get("tamper") == "fail":
+        return PALSU
+    required = ("name", "event_name", "organizer", "date", "event_evidence")
+    if all(status.get(key) == "pass" for key in required):
+        return ASLI
+    return TIDAK_PASTI
+
+
+def evaluate(ocr_text, nama, nama_kegiatan, nama_kegiatan_inggris, penyelenggara, event_date, results):
+    evidence, supporting = check_event_evidence(
+        results, [nama_kegiatan, nama_kegiatan_inggris], penyelenggara, event_date
+    )
+    checks = [
+        check_text("name", ocr_text, nama),
+        check_text("event_name", ocr_text, nama_kegiatan),
+        check_text("organizer", ocr_text, penyelenggara),
+        check_date(ocr_text, event_date),
+        evidence,
+        _check("tamper", "skipped", "tamper_not_checked"),
+    ]
+    return {"verdict": decide(checks), "checks": checks, "supporting_results": supporting}

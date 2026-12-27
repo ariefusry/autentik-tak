@@ -3,9 +3,7 @@ from PIL import Image
 from datetime import datetime
 from rapidfuzz import fuzz
 from googleapiclient.discovery import build
-import google.generativeai as genai
 import numpy as np
-from google.api_core.exceptions import ResourceExhausted
 from pdf2image import convert_from_path
 
 
@@ -13,6 +11,8 @@ from pdf2image import convert_from_path
 # Import global model loader
 from model.ocr_loader import processor, model, reader, device
 from model.font_loader import predict_font
+from model.llm_helper import compare_results, notes_to_text
+from model.verdict import evaluate
 
 def load_image_any(path):
     ext = os.path.splitext(path)[1].lower()
@@ -62,10 +62,6 @@ def process_certificate(
 
     dt_mulai = parse_html_date(tanggal_mulai)
     dt_selesai = parse_html_date(tanggal_selesai)
-
-    tanggal_normalized = (
-        dt_mulai.strftime("%d %B %Y") if dt_mulai else "Unknown"
-    )
 
     # === 1. Variasi format tanggal ===
     def generate_date_variations(dt):
@@ -257,33 +253,7 @@ def process_certificate(
     ])
 
 
-    # === 5. Fuzzy match ===
-    # Use English field keys for consistency across languages
-    targets = {
-        "name": nama,
-        # "academic_year": tahun_akademik,
-        "organizer": penyelenggara,
-        # "start_date": date_variations_mulai,
-        "end_date": date_variations_selesai,
-        "event_name": nama_kegiatan,
-        # "event_name_english": nama_kegiatan_inggris,
-        # "file": berkas,
-    }
-
-    match_scores = {}
-    for key, value in targets.items():
-        if isinstance(value, list) and value:
-            match_scores[key] = max(
-                fuzz.partial_ratio(final_output.lower(), v.lower())
-                for v in value
-            )
-        else:
-            match_scores[key] = fuzz.partial_ratio(
-                final_output.lower(),
-                str(value).lower()
-            )
-
-    # === 6. Google Search ===
+    # === 5. Google Search ===
     from googleapiclient.discovery import build
 
     API_KEY = os.getenv("API_KEY")
@@ -331,80 +301,58 @@ def process_certificate(
                 print("⚠️ Quota Google Custom Search habis. Tidak bisa melakukan request hari ini.")
             else:
                 print(f"⚠️ Terjadi HttpError: {e}")
-            return []  # return kosong supaya aplikasi tidak crash
+            return None  # gagal, berbeda dari [] yang berarti tidak ada hasil
 
 
-    S_search = 0
-    google_results = google_search(nama_kegiatan, penyelenggara, num_results=5)
-    # print(google_results)
+    google_results = None
+    if API_KEY and SEARCH_ENGINE_ID:
+        google_results = google_search(nama_kegiatan, penyelenggara, num_results=5)
 
-    if not google_results:
-        verifikasi_text = "Tidak ada hasil pencarian relevan."
-        top_result = None
+    # === 6. Putusan dari aturan ===
+    event_dt = dt_selesai or dt_mulai
+    result = evaluate(
+        final_output,
+        nama,
+        nama_kegiatan,
+        nama_kegiatan_inggris,
+        penyelenggara,
+        event_dt.date() if event_dt else None,
+        google_results,
+    )
+
+    # === 7. Catatan LLM, tidak mengubah putusan ===
+    if google_results:
+        notes = compare_results(
+            {
+                "nama": nama_kegiatan,
+                "nama_inggris": nama_kegiatan_inggris,
+                "penyelenggara": penyelenggara,
+                "tanggal": event_dt.strftime("%Y-%m-%d") if event_dt else None,
+            },
+            google_results,
+        )
+        verifikasi_text = notes_to_text(notes) if notes else "Verifikasi AI tidak tersedia."
+    elif google_results is None:
+        verifikasi_text = "Verifikasi AI tidak tersedia."
     else:
-        top_result = google_results[0]
+        verifikasi_text = "Tidak ada hasil pencarian relevan."
 
-        genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
-        model_gem = genai.GenerativeModel("gemini-2.5-flash")
+    by_key = {check["key"]: check for check in result["checks"]}
+    match_scores = {
+        "name": by_key["name"]["score"],
+        "organizer": by_key["organizer"]["score"],
+        "end_date": 100.0 if by_key["date"]["status"] == "pass" else 0.0,
+        "event_name": by_key["event_name"]["score"],
+    }
 
-        prompt = f"""
-        Anda adalah AI Verifikator Dokumen untuk kegiatan akademik.
-
-        Data Kegiatan:
-        - Nama Kegiatan (ID): "{nama_kegiatan}"
-        - Nama Kegiatan (EN): "{nama_kegiatan_inggris}"
-        - Tanggal: "{tanggal_normalized}"
-        - Penyelenggara: "{penyelenggara}"
-
-        Hasil Pencarian Google (Top Result):
-        - Judul: {top_result['title']}
-        - Deskripsi: {top_result['description']}
-        - Link: {top_result['link']}
-
-        Tugas Anda:
-        1. Tentukan apakah kegiatan ini **sesuai** dengan data di Google.
-        2. Jawaban harus **3 baris** persis:
-        - Baris 1: YA atau TIDAK (sesuai / tidak sesuai)
-        - Baris 2: Alasan singkat (1–2 kalimat)
-        - Baris 3: Ringkasan kegiatan yang sesuai atau catatan jika tidak ditemukan
-
-        Contoh output:
-        YA Sesuai
-        Judul dan deskripsi cocok dengan nama kegiatan dan penyelenggara.
-        Kegiatan sesuai ditemukan: [judul kegiatan]
-
-        TIDAK Sesuai
-        Judul dan deskripsi berbeda dengan kegiatan yang diberikan.
-        Tidak ditemukan kegiatan yang sesuai.
-        """
-
-        try:
-            response = model_gem.generate_content(prompt)
-            verifikasi_text = response.text
-            first_line = verifikasi_text.strip().splitlines()[0].lower()
-
-            if "ya" in first_line:
-                S_search = 20
-            else:
-                S_search = 0
-
-        except ResourceExhausted:
-            verifikasi_text = (
-                "⚠️ Verifikasi AI sementara tidak tersedia karena batas kuota tercapai.\n"
-                "Silakan coba kembali beberapa saat lagi."
-            )
-
-    S_final = (
-        (match_scores.get("event_name", 0)
-        + match_scores.get("name", 0) + match_scores.get("organizer", 0)
-        + match_scores.get("end_date", 0)) / 4
-    ) * 0.8 + S_search 
     return {
+        "verdict": result["verdict"],
+        "checks": result["checks"],
+        "supporting_results": result["supporting_results"],
         "match_scores": match_scores,
-        "final_score": S_final,
         "verifikasi_ai": verifikasi_text,
         "ocr_text": final_output,
         "ocr_details": final_texts,
-        "font_results": font_results,   
-        "google_results": google_results
-    } 
+        "font_results": font_results,
+        "google_results": google_results or [],
+    }

@@ -7,7 +7,7 @@
   $isInternal = ($certificate_type ?? 'external') === 'internal';
   
   // For Internal: Use internal_verified status
-  // For External: Use final_score based status
+  // For External: Use the stored verdict
   if ($isInternal) {
     if ($internal_verified ?? false) {
       $status = 'verified';
@@ -23,26 +23,16 @@
       $statusIcon = 'x-circle';
     }
   } else {
-    // External: Generate status based on final_score
-    if ($final_score >= 75) {
-      $status = 'verified';
-      $statusLabel = __('results.verified');
-      $statusColor = 'text-green-500';
-      $statusBg = 'bg-green-500';
-      $statusIcon = 'check-circle';
-    } elseif ($final_score >= 50) {
-      $status = 'suspicious';
-      $statusLabel = __('results.suspicious');
-      $statusColor = 'text-yellow-500';
-      $statusBg = 'bg-yellow-500';
-      $statusIcon = 'alert-triangle';
-    } else {
-      $status = 'notVerified';
-      $statusLabel = __('results.notVerified');
-      $statusColor = 'text-red-500';
-      $statusBg = 'bg-red-500';
-      $statusIcon = 'x-circle';
-    }
+    // External: the verdict decides, never the score
+    $status = $certificate->overall_status;
+    $statusLabel = $certificate->status_text;
+    [$statusColor, $statusBg, $statusIcon] = match ($status) {
+      'verified' => ['text-green-500', 'bg-green-500', 'check-circle'],
+      'not_verified' => ['text-red-500', 'bg-red-500', 'x-circle'],
+      'pending' => ['text-blue-500', 'bg-blue-500', 'loader'],
+      default => ['text-yellow-500', 'bg-yellow-500', 'alert-triangle'],
+    };
+    $final_score = max(0, $final_score);
   }
    
   // Count metrics (only for external)
@@ -401,7 +391,7 @@
                     </div>
                   </div>
                   <div class="text-center">
-                    <p class="text-sm text-gray-600 dark:text-gray-300 mb-2">{{ __('results.confidenceLevel') }}</p>
+                    <p class="text-sm text-gray-600 dark:text-gray-300 mb-2">{{ __('results.textMatchAverage') }}</p>
                     <div class="relative w-32 h-32">
                       <svg class="transform -rotate-90 w-32 h-32 drop-shadow-lg">
                         <circle cx="64" cy="64" r="56" stroke="currentColor" stroke-width="12" fill="none" class="text-gray-200 dark:text-[#3D3D3E]"></circle>
@@ -433,53 +423,21 @@
                     </div>
                 </div>
                 
-                {{-- Admin Status Update Panel (Only for admin viewing suspicious certificates) --}}
-                @if(isset($isAdmin) && $isAdmin && $status === 'suspicious')
-                <div class="mt-8 p-6 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl" id="adminStatusPanel">
-                  <div class="flex items-start gap-4 mb-4">
-                    <div class="p-2 bg-amber-100 dark:bg-amber-900/40 rounded-lg">
-                      <i data-lucide="shield-check" class="w-6 h-6 text-amber-600 dark:text-amber-400"></i>
+                {{-- Reasons behind the verdict, one per check --}}
+                <div class="mt-8">
+                  <h3 class="text-lg font-bold text-[#222223] dark:text-[#FEFEFE] mb-3">{{ __('results.checksTitle') }}</h3>
+                  @forelse($checks ?? [] as $check)
+                    <div class="flex items-start justify-between gap-4 py-3 border-t border-gray-200 dark:border-gray-700">
+                      <div>
+                        <p class="font-medium text-[#222223] dark:text-[#FEFEFE]">{{ __('results.check_' . $check['key']) }}</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('results.reason_' . $check['code']) }}</p>
+                      </div>
+                      <span class="flex-shrink-0 text-sm font-semibold {{ ['pass' => 'text-green-700 dark:text-green-400', 'fail' => 'text-red-700 dark:text-red-400'][$check['status']] ?? 'text-yellow-700 dark:text-yellow-400' }}">{{ __('results.checkStatus_' . $check['status']) }}</span>
                     </div>
-                    <div class="flex-1">
-                      <h4 class="text-lg font-bold text-amber-800 dark:text-amber-300 mb-1">{{ __('results.adminReviewTitle') }}</h4>
-                      <p class="text-sm text-amber-700 dark:text-amber-400">{{ __('results.adminReviewDesc') }}</p>
-                    </div>
-                  </div>
-                  
-                  {{-- Notes textarea --}}
-                  <div class="mb-4">
-                    <label for="adminNotes" class="block text-sm font-medium text-amber-800 dark:text-amber-300 mb-2">
-                      {{ __('results.adminNotes') }} <span class="text-amber-600 dark:text-amber-500">({{ __('results.optional') }})</span>
-                    </label>
-                    <textarea 
-                      id="adminNotes" 
-                      rows="3" 
-                      class="w-full px-4 py-3 bg-white dark:bg-[#2D2D2E] border border-amber-200 dark:border-amber-700 rounded-xl text-[#222223] dark:text-[#FEFEFE] placeholder-gray-400 dark:placeholder-gray-500 focus:ring-2 focus:ring-amber-500 focus:border-transparent resize-none transition-colors"
-                      placeholder="{{ __('results.adminNotesPlaceholder') }}"
-                    ></textarea>
-                  </div>
-                  
-                  {{-- Action buttons --}}
-                  <div class="flex flex-col sm:flex-row gap-3">
-                    <button 
-                      type="button" 
-                      id="markVerifiedBtn"
-                      class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-green-500 hover:bg-green-600 text-white font-semibold rounded-xl transition-colors"
-                    >
-                      <i data-lucide="check-circle" class="w-5 h-5"></i>
-                      {{ __('results.markAsVerified') }}
-                    </button>
-                    <button 
-                      type="button" 
-                      id="markNotVerifiedBtn"
-                      class="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-red-500 hover:bg-red-600 text-white font-semibold rounded-xl transition-colors"
-                    >
-                      <i data-lucide="x-circle" class="w-5 h-5"></i>
-                      {{ __('results.markAsNotVerified') }}
-                    </button>
-                  </div>
+                  @empty
+                    <p class="text-sm text-gray-600 dark:text-gray-300">{{ $status === 'pending' ? __('results.pendingDesc') : __('results.checksMissing') }}</p>
+                  @endforelse
                 </div>
-                @endif
               </div>
             </div>
 
@@ -915,7 +873,6 @@
                     @else
                       <span class="px-2 py-1 bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 text-sm font-medium rounded-full">{{ $statusLabel }}</span>
                     @endif
-                    <span class="text-sm text-gray-600 dark:text-gray-400">({{ round($final_score) }}%)</span>
                   </div>
                 </div>
               </div>
@@ -957,7 +914,10 @@
       </div>
       <div class="print-section-content">
         <p><strong>Status:</strong> <span class="{{ $status == 'verified' ? 'print-status-verified' : ($status == 'suspicious' ? 'print-status-warning' : 'print-status-error') }}">{{ $statusLabel }}</span></p>
-        <p><strong>{{ __('results.confidence') }}:</strong> <span class="print-score">{{ round($final_score) }}%</span></p>
+        <p><strong>{{ __('results.textMatchAverage') }}:</strong> <span class="print-score">{{ round($final_score) }}%</span></p>
+        @foreach($checks ?? [] as $check)
+        <p>{{ __('results.check_' . $check['key']) }}: {{ __('results.checkStatus_' . $check['status']) }}. {{ __('results.reason_' . $check['code']) }}</p>
+        @endforeach
       </div>
     </div>
 
@@ -1015,52 +975,6 @@
 </div>
 
 {{-- Certificate viewer removed - now opens directly in new tab --}}
-
-{{-- Admin Status Update Confirmation Modal --}}
-@if(isset($isAdmin) && $isAdmin && !$isInternal && $status === 'suspicious')
-<div id="statusConfirmModal" class="fixed inset-0 z-[60] hidden overflow-y-auto" aria-labelledby="confirm-modal-title" role="dialog" aria-modal="true">
-  <div class="flex min-h-screen items-center justify-center px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-    {{-- Background overlay --}}
-    <div id="confirmModalOverlay" class="fixed inset-0 bg-gray-500/75 dark:bg-black/80 backdrop-blur-sm transition-opacity z-10"></div>
-
-    {{-- Modal panel - z-20 to be above overlay --}}
-    <div class="relative z-20 inline-block align-bottom bg-white dark:bg-[#2D2D2E] rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
-      {{-- Header --}}
-      <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
-        <div class="flex items-center gap-3">
-          <div id="confirmIconContainer" class="p-3 rounded-xl">
-            <i id="confirmIcon" class="w-6 h-6"></i>
-          </div>
-          <h3 id="confirm-modal-title" class="text-xl font-bold text-[#222223] dark:text-[#FEFEFE]"></h3>
-        </div>
-      </div>
-      
-      {{-- Content --}}
-      <div class="px-6 py-5">
-        <p id="confirmMessage" class="text-gray-700 dark:text-gray-300 mb-4"></p>
-        
-        <div id="confirmNotesPreview" class="hidden mb-4 p-4 bg-gray-50 dark:bg-[#333334] rounded-xl">
-          <p class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-1">{{ __('results.adminNotes') }}</p>
-          <p id="confirmNotesText" class="text-sm text-gray-700 dark:text-gray-300"></p>
-        </div>
-        
-        <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('results.actionCannotBeUndone') }}</p>
-      </div>
-      
-      {{-- Footer --}}
-      <div class="px-6 py-4 bg-gray-50 dark:bg-[#1D1D1E] flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
-        <button type="button" id="cancelConfirmBtn" class="px-5 py-2.5 bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 font-medium rounded-xl transition-colors">
-          {{ __('admin.cancel') }}
-        </button>
-        <button type="button" id="proceedConfirmBtn" class="px-5 py-2.5 font-medium rounded-xl transition-colors flex items-center justify-center gap-2">
-          <span id="proceedBtnText"></span>
-          <div id="proceedBtnSpinner" class="hidden animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
-@endif
 
 {{-- Hide the default footer from layout since it's included above --}}
 @section('hide_footer', true)
@@ -1540,132 +1454,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !certificateModal.classList.contains('hidden')) {
       closeCertificateModal();
-    }
-  });
-  @endif
-
-  // Admin Status Update Logic
-  @if(isset($isAdmin) && $isAdmin && !$isInternal && $status === 'suspicious')
-  const adminCertificateId = {{ $certificate->id ?? 0 }};
-  const adminNotesTextarea = document.getElementById('adminNotes');
-  const markVerifiedBtn = document.getElementById('markVerifiedBtn');
-  const markNotVerifiedBtn = document.getElementById('markNotVerifiedBtn');
-  const statusConfirmModal = document.getElementById('statusConfirmModal');
-  const confirmModalOverlay = document.getElementById('confirmModalOverlay');
-  const cancelConfirmBtn = document.getElementById('cancelConfirmBtn');
-  const proceedConfirmBtn = document.getElementById('proceedConfirmBtn');
-  const proceedBtnText = document.getElementById('proceedBtnText');
-  const proceedBtnSpinner = document.getElementById('proceedBtnSpinner');
-  const confirmIconContainer = document.getElementById('confirmIconContainer');
-  const confirmIcon = document.getElementById('confirmIcon');
-  const confirmModalTitle = document.getElementById('confirm-modal-title');
-  const confirmMessage = document.getElementById('confirmMessage');
-  const confirmNotesPreview = document.getElementById('confirmNotesPreview');
-  const confirmNotesText = document.getElementById('confirmNotesText');
-  const adminStatusPanel = document.getElementById('adminStatusPanel');
-  
-  let pendingStatus = null;
-  
-  function openConfirmModal(newStatus) {
-    pendingStatus = newStatus;
-    const notes = adminNotesTextarea.value.trim();
-    
-    if (newStatus === 'verified') {
-      confirmIconContainer.className = 'p-3 rounded-xl bg-green-100 dark:bg-green-900/40';
-      confirmIcon.className = 'w-6 h-6 text-green-500';
-      confirmIcon.setAttribute('data-lucide', 'check-circle');
-      confirmModalTitle.textContent = '{{ __("results.confirmVerified") }}';
-      confirmMessage.textContent = '{{ __("results.confirmVerifiedDesc") }}';
-      proceedConfirmBtn.className = 'px-5 py-2.5 font-medium rounded-xl transition-colors flex items-center justify-center gap-2 bg-green-500 hover:bg-green-600 text-white';
-      proceedBtnText.textContent = '{{ __("results.markAsVerified") }}';
-    } else {
-      confirmIconContainer.className = 'p-3 rounded-xl bg-red-100 dark:bg-red-900/40';
-      confirmIcon.className = 'w-6 h-6 text-red-500';
-      confirmIcon.setAttribute('data-lucide', 'x-circle');
-      confirmModalTitle.textContent = '{{ __("results.confirmNotVerified") }}';
-      confirmMessage.textContent = '{{ __("results.confirmNotVerifiedDesc") }}';
-      proceedConfirmBtn.className = 'px-5 py-2.5 font-medium rounded-xl transition-colors flex items-center justify-center gap-2 bg-red-500 hover:bg-red-600 text-white';
-      proceedBtnText.textContent = '{{ __("results.markAsNotVerified") }}';
-    }
-    
-    if (notes) {
-      confirmNotesPreview.classList.remove('hidden');
-      confirmNotesText.textContent = notes;
-    } else {
-      confirmNotesPreview.classList.add('hidden');
-    }
-    
-    statusConfirmModal.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-    
-    // Refresh icons
-    if (window.lucide?.createIcons) window.lucide.createIcons();
-  }
-  
-  function closeConfirmModal() {
-    statusConfirmModal.classList.add('hidden');
-    document.body.style.overflow = '';
-    pendingStatus = null;
-  }
-  
-  async function updateStatus() {
-    if (!pendingStatus) return;
-    
-    const notes = adminNotesTextarea.value.trim();
-    
-    // Show loading state
-    proceedBtnText.classList.add('opacity-50');
-    proceedBtnSpinner.classList.remove('hidden');
-    proceedConfirmBtn.disabled = true;
-    cancelConfirmBtn.disabled = true;
-    
-    try {
-      const response = await fetch(`/admin/certificate/${adminCertificateId}/update-status`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-          'X-Requested-With': 'XMLHttpRequest'
-        },
-        body: JSON.stringify({
-          new_status: pendingStatus,
-          notes: notes
-        })
-      });
-      
-      const data = await response.json();
-      
-      if (data.success) {
-        // Reload the page to show the updated status
-        window.location.reload();
-      } else {
-        alert(data.message || '{{ __("results.statusUpdateError") }}');
-        closeConfirmModal();
-      }
-    } catch (error) {
-      console.error('Error updating status:', error);
-      alert('{{ __("results.statusUpdateError") }}');
-      closeConfirmModal();
-    } finally {
-      proceedBtnText.classList.remove('opacity-50');
-      proceedBtnSpinner.classList.add('hidden');
-      proceedConfirmBtn.disabled = false;
-      cancelConfirmBtn.disabled = false;
-    }
-  }
-  
-  // Event listeners for admin status update
-  markVerifiedBtn.addEventListener('click', () => openConfirmModal('verified'));
-  markNotVerifiedBtn.addEventListener('click', () => openConfirmModal('not_verified'));
-  cancelConfirmBtn.addEventListener('click', closeConfirmModal);
-  confirmModalOverlay.addEventListener('click', closeConfirmModal);
-  proceedConfirmBtn.addEventListener('click', updateStatus);
-  
-  // Close confirm modal on escape
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !statusConfirmModal.classList.contains('hidden')) {
-      closeConfirmModal();
     }
   });
   @endif

@@ -259,6 +259,7 @@ class CertificateController extends Controller
             'certificate' => $certificate,
             'certificate_type' => $certificate->certificate_type ?? 'external',
             'match_scores' => $analysis->match_scores ?? [],
+            'checks' => $analysis->checks ?? [],
             'final_score' => $certificate->final_score,
             'verifikasi_ai' => $this->translateAiResponse($analysis->verifikasi_ai ?? null),
             'ocr_text' => $ocr->ocr_text ?? '',
@@ -371,7 +372,7 @@ class CertificateController extends Controller
         // Get certificates that belong to the authenticated user
         $certificates = Certificate::whereIn('id', $ids)
             ->where('user_id', Auth::id())
-            ->get(['id', 'final_score', 'certificate_type', 'internal_verified']);
+            ->get(['id', 'final_score', 'verdict', 'certificate_type', 'internal_verified']);
 
         $statuses = [];
         foreach ($certificates as $cert) {
