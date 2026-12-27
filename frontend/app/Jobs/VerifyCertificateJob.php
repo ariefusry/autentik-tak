@@ -46,12 +46,19 @@ class VerifyCertificateJob implements ShouldQueue
             throw new \RuntimeException('FASTAPI_URL not configured');
         }
 
+        $internal = $certificate->certificate_type === 'internal';
+        $participant = $internal ? $certificate->event?->presentParticipant($certificate->nim) : null;
+        if ($internal && !$participant) {
+            $this->fail(new \RuntimeException('Event or participant was removed before the check ran'));
+            return;
+        }
+
         $response = Http::timeout(300)
             ->withHeaders(['X-Service-Token' => (string) config('services.fastapi.token')])
             ->asMultipart()
             ->attach('berkas', $fileContents, $filename)
-            ->post($apiUrl . '/certificate/verify', [
-                'nama' => $certificate->nama,
+            ->post($apiUrl . ($internal ? '/certificate/verify-internal' : '/certificate/verify'), [
+                'nama' => $participant->participant_name ?? $certificate->nama,
                 'tahun_akademik' => $certificate->tahun_akademik,
                 'penyelenggara' => $certificate->penyelenggara,
                 'tanggal_mulai' => $certificate->tanggal_mulai ?? $certificate->tanggal_kegiatan,
@@ -81,11 +88,22 @@ class VerifyCertificateJob implements ShouldQueue
 
         // final_score is only the average text match shown to users, never the verdict
         $scores = $result['match_scores'] ?? [];
+        $checks = $result['checks'] ?? [];
+
+        if ($internal) {
+            array_unshift($checks, ['key' => 'attendance', 'status' => 'pass', 'code' => 'attendance_found', 'score' => null]);
+
+            // Only show the name to someone whose certificate already carries it
+            if (collect($checks)->firstWhere('key', 'name')['status'] === 'pass') {
+                $certificate->nama = $participant->participant_name;
+            }
+        }
 
         $certificate->update([
             'final_score' => $scores ? array_sum($scores) / count($scores) : 0,
             'verdict' => $verdict,
             'is_verified' => $verdict === 'asli',
+            'internal_verified' => $internal && $verdict === 'asli',
         ]);
 
         $certificate->ocrResults()->create([
@@ -98,19 +116,32 @@ class VerifyCertificateJob implements ShouldQueue
             'google_results' => $result['google_results'] ?? [],
             'font_results' => $result['font_results'] ?? [],
             'match_scores' => $scores,
-            'checks' => $result['checks'] ?? [],
+            'checks' => $checks,
             'verifikasi_ai' => $result['verifikasi_ai'] ?? null,
             'analysis_version' => 'v2.0',
         ]);
+
+        $this->deleteGuestFile($certificate);
     }
 
     public function failed(Throwable $e)
     {
-        Certificate::whereKey($this->certificateId)->update(['failed_at' => now()]);
+        $certificate = Certificate::find($this->certificateId);
+        if ($certificate) {
+            $certificate->update(['failed_at' => now()]);
+            $this->deleteGuestFile($certificate);
+        }
 
         Log::error('VerifyCertificateJob permanently failed', [
             'certificate_id' => $this->certificateId,
             'error' => $e->getMessage(),
         ]);
+    }
+
+    private function deleteGuestFile(Certificate $certificate): void
+    {
+        if (!$certificate->user_id) {
+            $certificate->deleteFile();
+        }
     }
 }

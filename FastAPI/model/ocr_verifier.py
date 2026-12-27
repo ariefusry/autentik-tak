@@ -11,49 +11,34 @@ from model.ocr_loader import processor, model, reader, device
 from model.font_loader import predict_font
 from model.image_loader import load_image
 from model.llm_helper import compare_results, notes_to_text
-from model.verdict import evaluate
+from model.verdict import evaluate, evaluate_internal
 from model.web_search import search_event
 
-def process_certificate(
-    nama,
-    tahun_akademik,
-    penyelenggara,
-    tanggal_mulai,
-    tanggal_selesai,
-    nama_kegiatan,
-    nama_kegiatan_inggris,
-    file_data
-):
+def parse_date(value):
+    if not value:
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        return None
 
-    # === 0. Parsing tanggal ===
-    def parse_html_date(date_str):
-        if not date_str:
-            return None
-        try:
-            return datetime.strptime(date_str, "%Y-%m-%d")
-        except ValueError:
-            return None
 
-    dt_mulai = parse_html_date(tanggal_mulai)
-    dt_selesai = parse_html_date(tanggal_selesai)
+def date_variations(dt):
+    if not dt:
+        return []
+    return [
+        dt.strftime("%d/%m/%Y"),
+        dt.strftime("%d-%m-%Y"),
+        dt.strftime("%d %b %Y"),
+        dt.strftime("%B %d, %Y"),
+        dt.strftime("%Y/%m/%d"),
+        dt.strftime("%Y-%m-%d"),
+        dt.strftime("%d %B %Y"),
+    ]
 
-    # === 1. Variasi format tanggal ===
-    def generate_date_variations(dt):
-        if not dt:
-            return []
-        return [
-            dt.strftime("%d/%m/%Y"),
-            dt.strftime("%d-%m-%Y"),
-            dt.strftime("%d %b %Y"),
-            dt.strftime("%B %d, %Y"),
-            dt.strftime("%Y/%m/%d"),
-            dt.strftime("%Y-%m-%d"),
-            dt.strftime("%d %B %Y"),
-        ]
 
-    date_variations_mulai = generate_date_variations(dt_mulai)
-    date_variations_selesai = generate_date_variations(dt_selesai)
-
+def read_certificate(file_data, penyelenggara, targets):
+    """OCR dan font. targets menentukan teks mana yang font-nya diperiksa."""
     # RGB untuk semua jenis file
     img = load_image(file_data)
 
@@ -91,12 +76,6 @@ def process_certificate(
     
     font_results = []
     
-    targets = {
-        "nama": nama,
-        "nama_kegiatan": nama_kegiatan,
-        "penyelenggara": penyelenggara,
-        "tanggal_selesai": date_variations_selesai
-    }
     FUZZ_THRESHOLD = 70
 
 
@@ -210,9 +189,28 @@ def process_certificate(
         if item["confidence"] > 0.01
     ])
 
+    return final_output, final_texts, font_results
+
+
+def process_certificate(
+    nama,
+    tahun_akademik,
+    penyelenggara,
+    tanggal_mulai,
+    tanggal_selesai,
+    nama_kegiatan,
+    nama_kegiatan_inggris,
+    file_data
+):
+    event_dt = parse_date(tanggal_selesai) or parse_date(tanggal_mulai)
+    final_output, final_texts, font_results = read_certificate(file_data, penyelenggara, {
+        "nama": nama,
+        "nama_kegiatan": nama_kegiatan,
+        "penyelenggara": penyelenggara,
+        "tanggal_selesai": date_variations(event_dt),
+    })
 
     # === 5. Pencarian bukti acara ===
-    event_dt = dt_selesai or dt_mulai
     google_results = search_event(nama_kegiatan, penyelenggara, event_dt.year if event_dt else None)
 
     # === 6. Putusan dari aturan ===
@@ -261,4 +259,37 @@ def process_certificate(
         "ocr_details": final_texts,
         "font_results": font_results,
         "google_results": google_results or [],
+    }
+
+
+def process_internal_certificate(
+    nama,
+    penyelenggara,
+    tanggal_mulai,
+    tanggal_selesai,
+    nama_kegiatan,
+    nama_kegiatan_inggris,
+    file_data
+):
+    """Sertifikat internal: dicocokkan dengan data kegiatan Telkom, tanpa pencarian web."""
+    start, end = parse_date(tanggal_mulai), parse_date(tanggal_selesai)
+    final_output, final_texts, font_results = read_certificate(file_data, penyelenggara, {
+        "nama": nama,
+        "nama_kegiatan": nama_kegiatan,
+        "penyelenggara": penyelenggara,
+        "tanggal_selesai": date_variations(end or start),
+    })
+    result = evaluate_internal(
+        final_output,
+        nama,
+        [nama_kegiatan, nama_kegiatan_inggris],
+        penyelenggara,
+        [dt.date() for dt in (start, end) if dt],
+    )
+    return {
+        "verdict": result["verdict"],
+        "checks": result["checks"],
+        "ocr_text": final_output,
+        "ocr_details": final_texts,
+        "font_results": font_results,
     }

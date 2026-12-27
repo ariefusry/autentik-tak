@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\App;
 use App\Http\Controllers\CertificateController;
+use App\Http\Controllers\InternalCheckController;
 use App\Http\Controllers\ResultController;
 use App\Http\Controllers\AuthController;
 
@@ -35,6 +36,11 @@ Route::middleware(['auth', 'user'])->group(function () {
         ->name('certificate.history');
 
 });
+
+// Internal check - open to admins, students and guests
+Route::get('/cek-internal', [InternalCheckController::class, 'create'])->name('internal.create');
+Route::post('/cek-internal', [InternalCheckController::class, 'store'])->middleware('throttle:internal-check')->name('internal.store');
+Route::get('/cek-internal/hasil/{token}', [InternalCheckController::class, 'show'])->name('internal.show');
 
 // Results page
 

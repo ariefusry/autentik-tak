@@ -133,7 +133,11 @@ def check_event_evidence(results, event_names, organizer, event_date):
     return _check("event_evidence", "unclear", "evidence_not_found"), []
 
 
-def decide(checks):
+REQUIRED_EXTERNAL = ("name", "event_name", "organizer", "date", "event_evidence")
+REQUIRED_INTERNAL = ("name", "event_name", "date")
+
+
+def decide(checks, required=REQUIRED_EXTERNAL):
     """Data yang tidak cocok bisa sekadar salah ketik, jadi bukan bukti pemalsuan.
 
     "palsu" hanya keluar dari bukti pada berkasnya sendiri (cek timpaan).
@@ -141,7 +145,6 @@ def decide(checks):
     status = {c["key"]: c["status"] for c in checks}
     if status.get("tamper") == "fail":
         return PALSU
-    required = ("name", "event_name", "organizer", "date", "event_evidence")
     if all(status.get(key) == "pass" for key in required):
         return ASLI
     return TIDAK_PASTI
@@ -160,3 +163,23 @@ def evaluate(ocr_text, nama, nama_kegiatan, nama_kegiatan_inggris, penyelenggara
         _check("tamper", "skipped", "tamper_not_checked"),
     ]
     return {"verdict": decide(checks), "checks": checks, "supporting_results": supporting}
+
+
+def evaluate_internal(ocr_text, nama, event_names, penyelenggara, event_dates):
+    """Kehadiran sudah dicek Laravel, jadi daftar hadir menggantikan bukti dari web.
+
+    Penyelenggara hanya ditampilkan: di sertifikat sering ditulis sebagai singkatan.
+    """
+    rank = {"pass": 2, "unclear": 1, "fail": 0}
+    names = [name for name in event_names if name]
+    # Nama Inggris boleh menggantikan nama Indonesia, dan tanggal mulai atau selesai sama-sama sah.
+    event = max((check_text("event_name", ocr_text, n) for n in names), key=lambda c: (rank[c["status"]], c["score"]))
+    day = max((check_date(ocr_text, d) for d in event_dates or [None]), key=lambda c: rank[c["status"]])
+    checks = [
+        check_text("name", ocr_text, nama),
+        event,
+        check_text("organizer", ocr_text, penyelenggara),
+        day,
+        _check("tamper", "skipped", "tamper_not_checked"),
+    ]
+    return {"verdict": decide(checks, REQUIRED_INTERNAL), "checks": checks}

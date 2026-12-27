@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from model.verdict import check_date, check_event_evidence, check_text, decide, evaluate, find_dates
+from model.verdict import check_date, check_event_evidence, check_text, decide, evaluate, evaluate_internal, find_dates
 
 OCR = (
     "SERTIFIKAT Diberikan kepada: Budi Santoso Atas partisipasinya sebagai Peserta dalam Webinar "
@@ -94,3 +94,27 @@ def test_year_only_certificate_matches_on_year():
     assert check_date("Peserta LOMBA2022 No. 117/XII/2022", DAY)["code"] == "date_year_only"
     assert check_date("Peserta LOMBA 2021", DAY)["status"] == "unclear"
     assert check_date("22 Oktober 2022", DAY)["status"] == "fail"
+
+
+def internal(**changes):
+    data = dict(ocr_text=OCR, nama="Budi Santoso", event_names=[EVENT, None], penyelenggara="Lab", event_dates=[DAY])
+    return evaluate_internal(**{**data, **changes})
+
+
+def test_internal_needs_no_web_evidence_or_full_organizer_name():
+    assert internal(penyelenggara="Himpunan Fisika")["verdict"] == "asli"
+
+
+@pytest.mark.parametrize("change", [
+    {"nama": "Rina Wulandari"},
+    {"event_names": ["Lomba Debat Nasional", None]},
+    {"event_dates": [date(2021, 1, 1)]},
+    {"event_dates": []},
+    {"ocr_text": ""},
+])
+def test_internal_mismatch_is_never_asli(change):
+    assert internal(**change)["verdict"] == "tidak_pasti"
+
+
+def test_internal_accepts_english_name_and_either_date():
+    assert internal(event_names=["Nama Lain Sekali", EVENT], event_dates=[date(2022, 10, 20), DAY])["verdict"] == "asli"

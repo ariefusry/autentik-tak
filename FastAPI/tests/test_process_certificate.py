@@ -57,3 +57,12 @@ def test_bad_files_are_refused_and_nothing_is_left_on_disk(client, tmp_path):
     assert send(client, data=b"x" * (5 * 1024 * 1024 + 1)).status_code == 413
     assert send(client).status_code == 200
     assert list(tmp_path.iterdir()) == []
+
+
+def test_internal_endpoint(client):
+    response = client.post(
+        "/certificate/verify-internal",
+        data={**FORM, "tanggal_mulai": "2022-10-23"}, files={"berkas": ("a.png", png())}, headers=HEADERS,
+    )
+    assert response.json()["verdict"] == "asli"
+    assert client.post("/certificate/verify-internal", data=FORM, files={"berkas": ("a.png", png())}).status_code == 401

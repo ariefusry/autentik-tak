@@ -16,7 +16,7 @@
       </div>
 
       <!-- Admin Menu Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
         <!-- Events Card -->
         <a href="{{ route('admin.events.index') }}" class="relative group">
           <div class="glass-feature-card rounded-2xl p-8 h-full transform group-hover:scale-105 transition-all duration-300 cursor-pointer">
@@ -39,6 +39,19 @@
               </div>
               <h3 class="text-2xl font-bold mb-4">{{ __('admin.allHistoryTitle') }}</h3>
               <p class="text-gray-100 leading-relaxed">{{ __('admin.historyCardDesc') }}</p>
+            </div>
+          </div>
+        </a>
+
+        <!-- Internal Check Card -->
+        <a href="{{ route('internal.create') }}" class="relative group">
+          <div class="glass-feature-card rounded-2xl p-8 h-full transform group-hover:scale-105 transition-all duration-300 cursor-pointer">
+            <div class="flex flex-col items-center text-center text-white">
+              <div class="mb-6 glass-icon p-4">
+                <i data-lucide="file-check" style="width:48px;height:48px"></i>
+              </div>
+              <h3 class="text-2xl font-bold mb-4">{{ __('internal.title') }}</h3>
+              <p class="text-gray-100 leading-relaxed">{{ __('internal.subtitle') }}</p>
             </div>
           </div>
         </a>

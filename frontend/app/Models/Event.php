@@ -63,6 +63,14 @@ class Event extends Model
     }
 
     /**
+     * Get a participant who attended, by NIM.
+     */
+    public function presentParticipant(string $nim): ?EventParticipant
+    {
+        return $this->participants()->where('nim', $nim)->where('attendance_status', 'present')->first();
+    }
+
+    /**
      * Get participant by NIM.
      */
     public function getParticipant(string $nim)

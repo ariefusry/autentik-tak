@@ -34,5 +34,8 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by(Str::lower((string) $request->input('email')) . '|' . $request->ip()),
             Limit::perMinute(60)->by($request->ip()),
         ]);
+
+        // Every check runs OCR, so an open form needs a limit
+        RateLimiter::for('internal-check', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
     }
 }

@@ -5,7 +5,7 @@ import threading
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 
 from model.image_loader import UnsupportedFile
-from model.ocr_verifier import process_certificate
+from model.ocr_verifier import process_certificate, process_internal_certificate
 
 MAX_FILE_BYTES = int(os.getenv("MAX_FILE_MB", "5")) * 1024 * 1024
 
@@ -50,6 +50,31 @@ def verify_certificate(
             return process_certificate(
                 nama,
                 tahun_akademik,
+                penyelenggara,
+                tanggal_mulai,
+                tanggal_selesai,
+                nama_kegiatan,
+                nama_kegiatan_inggris,
+                data,
+            )
+    except UnsupportedFile as error:
+        raise HTTPException(415, str(error)) from error
+
+
+@router.post("/verify-internal")
+def verify_internal_certificate(
+    nama: str = Form(...),
+    penyelenggara: str = Form(...),
+    tanggal_mulai: str = Form(None),
+    tanggal_selesai: str = Form(None),
+    nama_kegiatan: str = Form(...),
+    nama_kegiatan_inggris: str = Form(None),
+    data: bytes = Depends(read_upload),
+):
+    try:
+        with ocr_lock:
+            return process_internal_certificate(
+                nama,
                 penyelenggara,
                 tanggal_mulai,
                 tanggal_selesai,
