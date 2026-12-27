@@ -19,6 +19,14 @@
         </ul>
       @endif
 
+      @if ($attendance = session('attendance'))
+        <div role="status" class="mb-6 p-4 rounded-xl border {{ $attendance['present'] ? 'bg-green-100 border-green-400 text-green-800 dark:bg-green-900/30 dark:border-green-600 dark:text-green-300' : 'bg-yellow-100 border-yellow-400 text-yellow-800 dark:bg-yellow-900/30 dark:border-yellow-600 dark:text-yellow-300' }}">
+          <p class="text-xl font-bold">{{ __($attendance['present'] ? 'internal.present' : 'internal.notPresent') }}</p>
+          <p class="mt-1 text-sm">{{ __('form.nim') }}: {{ $attendance['nim'] }}<br>{{ __('form.eventName') }}: {{ $attendance['event'] }}</p>
+          <p class="mt-2 text-sm">{{ __($attendance['present'] ? 'internal.presentNote' : 'results.reason_attendance_not_found') }}</p>
+        </div>
+      @endif
+
       <form method="POST" action="{{ route('internal.store') }}" enctype="multipart/form-data" class="space-y-6" id="internalForm">
         @csrf
         <div>
@@ -37,7 +45,7 @@
         </div>
         <div>
           <label for="berkas" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('internal.file') }}</label>
-          <input type="file" name="berkas" id="berkas" accept=".jpg,.jpeg,.png,.pdf" required class="{{ $field }}" />
+          <input type="file" name="berkas" id="berkas" accept=".jpg,.jpeg,.png,.pdf" class="{{ $field }}" />
           <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ __('internal.fileHint') }}</p>
         </div>
         <button type="submit" class="w-full px-6 py-3 bg-[#B62A2D] text-white rounded-lg font-semibold hover:bg-[#9a2426] transition-colors disabled:opacity-60">{{ __('internal.submit') }}</button>

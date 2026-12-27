@@ -256,14 +256,14 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
   // Check if there are any pending cards
-  const pendingCards = document.querySelectorAll('.history-card[data-status="pending"]');
+  const pendingSelector = '.history-card[data-status="pending"]';
   
-  if (pendingCards.length > 0) {
+  if (document.querySelector(pendingSelector)) {
     // Start polling every 10 seconds
     const pollingInterval = setInterval(async function() {
       try {
         // Get all pending certificate IDs
-        const pendingIds = Array.from(pendingCards).map(card => card.dataset.id);
+        const pendingIds = Array.from(document.querySelectorAll(pendingSelector)).map(card => card.dataset.id);
         
         // Check status via API
         const response = await fetch('/api/certificates/check-status', {
@@ -278,20 +278,20 @@ document.addEventListener('DOMContentLoaded', function() {
         if (response.ok) {
           const data = await response.json();
           
-          // Check if any status has changed from pending
-          let shouldRefresh = false;
-          for (const id of pendingIds) {
-            if (data.statuses && data.statuses[id] && data.statuses[id] !== 'pending') {
-              shouldRefresh = true;
-              break;
-            }
-          }
+          const changed = pendingIds.filter(id => data.statuses?.[id] && data.statuses[id] !== 'pending');
           
-          if (shouldRefresh) {
-            // Stop polling and refresh the page
-            clearInterval(pollingInterval);
-            window.location.reload();
+          // Swap only the cards that changed, without reloading the page
+          if (changed.length > 0) {
+            const html = await (await fetch(window.location.href)).text();
+            const page = new DOMParser().parseFromString(html, 'text/html');
+            changed.forEach(id => {
+              const selector = `.history-card[data-id="${id}"]`;
+              const card = page.querySelector(selector);
+              if (card) document.querySelector(selector).replaceWith(card);
+            });
+            if (window.lucide?.createIcons) window.lucide.createIcons();
           }
+          if (!document.querySelector(pendingSelector)) clearInterval(pollingInterval);
         }
       } catch (error) {
         console.log('Polling check failed:', error);

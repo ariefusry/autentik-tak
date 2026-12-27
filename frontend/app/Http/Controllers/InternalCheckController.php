@@ -26,11 +26,20 @@ class InternalCheckController extends Controller
         $data = $request->validate([
             'event_id' => 'required|integer|exists:events,id',
             'nim' => 'required|string|max:50',
-            'berkas' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'berkas' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ]);
 
         $event = Event::findOrFail($data['event_id']);
         $nim = trim($data['nim']);
+        $present = $event->presentParticipant($nim) !== null;
+
+        // Without a file the database answers at once. That is attendance, not proof
+        // that a certificate is authentic, so no verdict is stored.
+        if (!$request->hasFile('berkas')) {
+            return redirect()->route('internal.create')
+                ->withInput($request->only('event_id', 'nim'))
+                ->with('attendance', ['present' => $present, 'event' => $event->event_name, 'nim' => $nim]);
+        }
 
         $certificate = new Certificate([
             'user_id' => Auth::id(),
@@ -50,7 +59,7 @@ class InternalCheckController extends Controller
             'final_score' => -1,
         ]);
 
-        if (!$event->presentParticipant($nim)) {
+        if (!$present) {
             $certificate->fill(['final_score' => 0, 'verdict' => 'tidak_pasti'])->save();
             $certificate->analysisResults()->create([
                 'checks' => [['key' => 'attendance', 'status' => 'fail', 'code' => 'attendance_not_found', 'score' => null]],
@@ -79,7 +88,9 @@ class InternalCheckController extends Controller
     {
         return [
             'certificate' => $certificate,
-            'checks' => $certificate->analysisResults()->latest('id')->first()->checks ?? [],
+            // The file is only read for people on the attendance list, so that part is known already
+            'checks' => $certificate->analysisResults()->latest('id')->first()->checks
+                ?? [['key' => 'attendance', 'status' => 'pass', 'code' => 'attendance_found', 'score' => null]],
         ];
     }
 }
