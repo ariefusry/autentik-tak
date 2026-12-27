@@ -67,9 +67,18 @@ class VerifyCertificateJob implements ShouldQueue
 
         $result = $response->json();
 
+        $verdict = $result['verdict'] ?? null;
+        if (!in_array($verdict, ['asli', 'palsu', 'tidak_pasti'], true)) {
+            throw new \RuntimeException('FastAPI response has no valid verdict');
+        }
+
+        // final_score is only the average text match shown to users, never the verdict
+        $scores = $result['match_scores'] ?? [];
+
         $certificate->update([
-            'final_score' => $result['final_score'] ?? 0,
-            'is_verified' => ($result['final_score'] ?? 0) >= 75,
+            'final_score' => $scores ? array_sum($scores) / count($scores) : 0,
+            'verdict' => $verdict,
+            'is_verified' => $verdict === 'asli',
         ]);
 
         $certificate->ocrResults()->create([
@@ -81,9 +90,10 @@ class VerifyCertificateJob implements ShouldQueue
         $certificate->analysisResults()->create([
             'google_results' => $result['google_results'] ?? [],
             'font_results' => $result['font_results'] ?? [],
-            'match_scores' => $result['match_scores'] ?? [],
+            'match_scores' => $scores,
+            'checks' => $result['checks'] ?? [],
             'verifikasi_ai' => $result['verifikasi_ai'] ?? null,
-            'analysis_version' => 'v1.0',
+            'analysis_version' => 'v2.0',
         ]);
     }
 

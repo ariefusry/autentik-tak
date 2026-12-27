@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\EventParticipant;
 use App\Models\Certificate;
-use App\Models\CertificateStatusLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -246,6 +245,7 @@ class EventController extends Controller
             'certificate'    => $certificate,
             'certificate_type' => $certificate->certificate_type ?? 'external',
             'match_scores'   => $analysis->match_scores ?? [],
+            'checks'         => $analysis->checks ?? [],
             'final_score'    => $certificate->final_score,
             'verifikasi_ai'  => $this->translateAiResponse(
                                     $analysis->verifikasi_ai ?? null
@@ -442,58 +442,5 @@ class EventController extends Controller
             \Log::error('Failed to proxy certificate file: ' . $e->getMessage());
             abort(500, __('results.fileUrlError'));
         }
-    }
-
-    /**
-     * Update certificate verification status (admin only).
-     * Only allowed for certificates with 'suspicious' status.
-     */
-    public function updateCertificateStatus(Request $request, $id)
-    {
-        $request->validate([
-            'new_status' => 'required|in:verified,not_verified',
-            'notes' => 'nullable|string|max:1000',
-        ]);
-
-        $certificate = Certificate::findOrFail($id);
-
-        // Only allow updating suspicious certificates
-        $currentStatus = $certificate->overall_status;
-        if ($currentStatus !== 'suspicious') {
-            return response()->json([
-                'success' => false,
-                'message' => __('results.statusUpdateNotAllowed'),
-            ], 403);
-        }
-
-        // Determine new score based on new status
-        $oldScore = $certificate->final_score;
-        $newScore = $request->new_status === 'verified' ? 80 : 40; // 80 for verified, 40 for not_verified
-
-        // Create log entry
-        CertificateStatusLog::create([
-            'certificate_id' => $certificate->id,
-            'admin_id' => Auth::id(),
-            'old_status' => $currentStatus,
-            'new_status' => $request->new_status,
-            'old_score' => $oldScore,
-            'new_score' => $newScore,
-            'notes' => $request->notes,
-        ]);
-
-        // Update certificate score
-        $certificate->update([
-            'final_score' => $newScore,
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => __('results.statusUpdateSuccess'),
-            'new_status' => $request->new_status,
-            'new_score' => $newScore,
-            'status_label' => $request->new_status === 'verified' 
-                ? __('results.verified') 
-                : __('results.notVerified'),
-        ]);
     }
 }

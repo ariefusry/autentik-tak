@@ -1,0 +1,90 @@
+from datetime import date
+
+import pytest
+
+from model.verdict import check_date, check_event_evidence, check_text, decide, evaluate, find_dates
+
+OCR = (
+    "SERTIFIKAT Diberikan kepada: Budi Santoso Atas partisipasinya sebagai Peserta dalam Webinar "
+    "Keamanan Data Pribadi yang diselenggarakan oleh: Laboratorium Contoh Minggu, 23 Oktober 2022"
+)
+EVENT, ORGANIZER, DAY = "Webinar Keamanan Data Pribadi", "Laboratorium Contoh", date(2022, 10, 23)
+GOOD = {"title": "Webinar Keamanan Data Pribadi", "description": "Laboratorium Contoh, 23 Oktober 2022"}
+OTHER = {"title": "Resep masakan", "description": "Cara membuat rendang 2022"}
+
+
+def run(results, **changes):
+    data = dict(ocr_text=OCR, nama="Budi Santoso", nama_kegiatan=EVENT, nama_kegiatan_inggris=None,
+                penyelenggara=ORGANIZER, event_date=DAY, results=results)
+    return evaluate(**{**data, **changes})
+
+
+def statuses(result):
+    return {c["key"]: c["status"] for c in result["checks"]}
+
+
+@pytest.mark.parametrize("results", [None, [], [OTHER]])
+def test_full_text_match_without_event_evidence_is_not_asli(results):
+    result = run(results)
+    assert statuses(result)["event_evidence"] == "unclear"
+    assert result["verdict"] == "tidak_pasti"
+
+
+def test_text_match_with_event_evidence_is_asli():
+    assert run([GOOD])["verdict"] == "asli"
+
+
+def test_every_search_result_is_judged_not_only_the_first():
+    result = run([OTHER, OTHER, GOOD])
+    assert result["verdict"] == "asli"
+    assert result["supporting_results"] == [2]
+
+
+def test_evidence_must_come_from_one_page():
+    split = [{"title": EVENT, "description": "2022"}, {"title": ORGANIZER, "description": "2022"}]
+    assert run(split)["verdict"] == "tidak_pasti"
+
+
+def test_other_year_of_the_same_event_is_not_evidence():
+    old = {"title": EVENT, "description": "Laboratorium Contoh, 2019"}
+    assert run([old])["verdict"] == "tidak_pasti"
+
+
+@pytest.mark.parametrize("change", [
+    {"nama": "Rina Wulandari"},
+    {"nama": "a"},
+    {"penyelenggara": "e"},
+    {"event_date": date(2023, 10, 23)},
+    {"event_date": None},
+    {"ocr_text": ""},
+])
+def test_wrong_or_empty_data_is_never_asli(change):
+    assert run([GOOD], **change)["verdict"] == "tidak_pasti"
+
+
+def test_short_value_does_not_match_inside_a_word():
+    assert check_text("name", "Keterangan partisipasi", "ani")["status"] != "pass"
+
+
+def test_only_file_evidence_gives_palsu():
+    checks = [{"key": "tamper", "status": "fail"}]
+    assert decide(checks) == "palsu"
+    assert run([OTHER], nama="Rina Wulandari")["verdict"] != "palsu"
+
+
+@pytest.mark.parametrize("text", [
+    "23 Oktober 2022", "Minggu, 23 0ktober 2022", "23 October 2022", "October 23, 2022", "23rd October 2022",
+    "23/10/2022", "2022-10-23", "21 - 23 Oktober 2022", "23 Okt 2022",
+])
+def test_date_formats(text):
+    assert DAY in find_dates(text)
+
+
+def test_impossible_date_is_ignored():
+    assert find_dates("31/02/2022 dan 99 Oktober 2022") == set()
+    assert check_date("tanpa tanggal", DAY)["code"] == "date_not_read"
+
+
+def test_failed_search_differs_from_no_results():
+    assert check_event_evidence(None, [EVENT], ORGANIZER, DAY)[0]["code"] == "search_unavailable"
+    assert check_event_evidence([], [EVENT], ORGANIZER, DAY)[0]["code"] == "search_empty"

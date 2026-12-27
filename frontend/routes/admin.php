@@ -41,7 +41,4 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     
     // Proxy endpoint to serve certificate file directly (bypasses CORS/CSP)
     Route::get('/certificate/{id}/file', [EventController::class, 'getCertificateFileProxy'])->name('certificate.file-proxy');
-    
-    // Update certificate status (admin only - for suspicious certificates)
-    Route::post('/certificate/{id}/update-status', [EventController::class, 'updateCertificateStatus'])->name('certificate.update-status');
 });

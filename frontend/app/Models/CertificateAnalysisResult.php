@@ -14,6 +14,7 @@ class CertificateAnalysisResult extends Model
         'google_results',
         'font_results',
         'match_scores',
+        'checks',
         'verifikasi_ai',
         'analysis_version',
     ];
@@ -22,6 +23,7 @@ class CertificateAnalysisResult extends Model
         'google_results' => 'array',
         'font_results'   => 'array',
         'match_scores'   => 'array',
+        'checks'         => 'array',
     ];
 
     public function certificate()

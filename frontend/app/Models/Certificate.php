@@ -26,6 +26,7 @@ class Certificate extends Model
         'nama_kegiatan_inggris',
         'berkas',
         'is_verified',
+        'verdict',
         'final_score',
     ];
 
@@ -129,14 +130,12 @@ class Certificate extends Model
             return 'pending';
         }
 
-        // Use final_score to determine status
-        if ($this->final_score >= 75) {
-            return 'verified';
-        } elseif ($this->final_score >= 50) {
-            return 'suspicious';
-        }
-
-        return 'not_verified';
+        // Older rows have no verdict: their score alone never proved the event
+        return match ($this->verdict) {
+            'asli' => 'verified',
+            'palsu' => 'not_verified',
+            default => 'suspicious',
+        };
     }
 
     /**
@@ -145,12 +144,19 @@ class Certificate extends Model
     public function getStatusTextAttribute(): string
     {
         $status = $this->overall_status;
-        
+
+        if ($status === 'pending') {
+            return __('results.pending');
+        }
+
+        if ($this->certificate_type === 'internal') {
+            return $status === 'verified' ? __('results.internalVerified') : __('results.internalNotVerified');
+        }
+
         return match ($status) {
-            'pending' => __('results.pending'),
-            'verified' => __('results.verified'),
-            'suspicious' => __('results.suspicious'),
-            default => __('results.notVerified'),
+            'verified' => __('results.verdictAsli'),
+            'not_verified' => __('results.verdictPalsu'),
+            default => __('results.verdictTidakPasti'),
         };
     }
 
