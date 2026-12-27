@@ -121,6 +121,11 @@ class VerifyCertificateJob implements ShouldQueue
             'analysis_version' => 'v2.0',
         ]);
 
+        // Guests get the reasons in words only, because nothing of their file is kept
+        if ($certificate->user_id && !empty($result['tamper_preview'])) {
+            Storage::disk('r2')->put($certificate->highlightPath(), base64_decode($result['tamper_preview']));
+        }
+
         $this->deleteGuestFile($certificate);
     }
 

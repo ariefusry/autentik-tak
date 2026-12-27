@@ -384,5 +384,16 @@
     "results.check_attendance": "Attendance list",
     "results.reason_attendance_found": "The NIM is recorded as present at this event.",
     "results.reason_attendance_not_found": "The NIM is not recorded as present at this event. Check the NIM and the event.",
-    "form.internalElsewhere": "Certificate from a Telkom event?"
+    "form.internalElsewhere": "Certificate from a Telkom event?",
+    "results.reason_tamper_none": "No sign of covered text was found. This does not prove the file is unedited.",
+    "results.reason_tamper_suspect": "Some text sits on a background that differs from its surroundings. That is not enough to call it forged.",
+    "results.reason_tamper_patch": "The background behind some text looks covered: far cleaner than its surroundings, in the same color.",
+    "results.reason_tamper_covered_text": "The PDF still contains old text that was covered and written over.",
+    "results.reason_tamper_not_testable": "The background is too plain, or the text too small, to check.",
+    "results.suspiciousText": "Suspicious areas:",
+    "results.highlightAlt": "Certificate with red boxes around the suspicious areas",
+    "results.checkStatus_tamper_pass": "No signs",
+    "results.checkStatus_tamper_fail": "Signs found",
+    "results.checkStatus_tamper_unclear": "Unclear",
+    "results.checkStatus_tamper_skipped": "Not checked"
 }

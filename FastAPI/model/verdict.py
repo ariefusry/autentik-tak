@@ -145,12 +145,12 @@ def decide(checks, required=REQUIRED_EXTERNAL):
     status = {c["key"]: c["status"] for c in checks}
     if status.get("tamper") == "fail":
         return PALSU
-    if all(status.get(key) == "pass" for key in required):
+    if status.get("tamper") != "unclear" and all(status.get(key) == "pass" for key in required):
         return ASLI
     return TIDAK_PASTI
 
 
-def evaluate(ocr_text, nama, nama_kegiatan, nama_kegiatan_inggris, penyelenggara, event_date, results):
+def evaluate(ocr_text, nama, nama_kegiatan, nama_kegiatan_inggris, penyelenggara, event_date, results, tamper=None):
     evidence, supporting = check_event_evidence(
         results, [nama_kegiatan, nama_kegiatan_inggris], penyelenggara, event_date
     )
@@ -160,12 +160,12 @@ def evaluate(ocr_text, nama, nama_kegiatan, nama_kegiatan_inggris, penyelenggara
         check_text("organizer", ocr_text, penyelenggara),
         check_date(ocr_text, event_date),
         evidence,
-        _check("tamper", "skipped", "tamper_not_checked"),
+        tamper or _check("tamper", "skipped", "tamper_not_checked"),
     ]
     return {"verdict": decide(checks), "checks": checks, "supporting_results": supporting}
 
 
-def evaluate_internal(ocr_text, nama, event_names, penyelenggara, event_dates):
+def evaluate_internal(ocr_text, nama, event_names, penyelenggara, event_dates, tamper=None):
     """Kehadiran sudah dicek Laravel, jadi daftar hadir menggantikan bukti dari web.
 
     Penyelenggara hanya ditampilkan: di sertifikat sering ditulis sebagai singkatan.
@@ -180,6 +180,6 @@ def evaluate_internal(ocr_text, nama, event_names, penyelenggara, event_dates):
         event,
         check_text("organizer", ocr_text, penyelenggara),
         day,
-        _check("tamper", "skipped", "tamper_not_checked"),
+        tamper or _check("tamper", "skipped", "tamper_not_checked"),
     ]
     return {"verdict": decide(checks, REQUIRED_INTERNAL), "checks": checks}

@@ -243,6 +243,22 @@ class CertificateController extends Controller
     }
 
     /**
+     * Certificate with suspicious areas marked, for its owner and admins
+     */
+    public function showHighlight($id)
+    {
+        $certificate = Certificate::findOrFail($id);
+        abort_unless($certificate->user_id === Auth::id() || Auth::user()->isAdmin(), 404);
+
+        $image = Storage::disk('r2')->get($certificate->highlightPath());
+        abort_if($image === null, 404);
+
+        return response($image)
+            ->header('Content-Type', 'image/jpeg')
+            ->header('Cache-Control', 'private, max-age=3600');
+    }
+
+    /**
      * Proxy endpoint to serve certificate file directly (bypasses CORS/CSP issues)
      */
     public function getCertificateFileProxy($id)

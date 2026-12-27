@@ -160,4 +160,29 @@ class InternalCheckTest extends TestCase
         $this->get('/form')->assertRedirect('/login');
         $this->actingAs(User::factory()->create())->get('/form')->assertOk()->assertSee('/cek-internal')->assertDontSee('name="nim"', false);
     }
+
+    public function test_marked_image_is_kept_for_users_and_hidden_from_others(): void
+    {
+        $response = ['verdict' => 'palsu', 'tamper_preview' => base64_encode('jpg'), 'checks' => [
+            ['key' => 'name', 'status' => 'pass', 'code' => 'text_match'],
+            ['key' => 'tamper', 'status' => 'fail', 'code' => 'tamper_patch', 'regions' => [['text' => 'Budi Santoso', 'score' => 2, 'box' => [0, 0, 1, 1]]]],
+        ]];
+        Http::fake(['*' => Http::response($response)]);
+
+        $guest = $this->submit();
+        (new VerifyCertificateJob($guest->id))->handle();
+        $this->assertSame([], Storage::disk('r2')->allFiles());
+        $this->get("/cek-internal/hasil/{$guest->public_token}")->assertOk()
+            ->assertSee('Palsu')->assertSee('Area mencurigakan')->assertDontSee('/highlight');
+
+        $owner = User::factory()->create();
+        $this->actingAs($owner);
+        $certificate = $this->submit();
+        (new VerifyCertificateJob($certificate->id))->handle();
+        $url = "/certificate/{$certificate->id}/highlight";
+        $this->get("/certificate/result/{$certificate->id}")->assertOk()->assertSee($url);
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->actingAs(User::factory()->create())->get($url)->assertNotFound();
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get($url)->assertOk();
+    }
 }

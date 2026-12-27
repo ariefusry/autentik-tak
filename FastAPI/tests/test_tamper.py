@@ -1,0 +1,131 @@
+"""Sertifikat tiruan bertekstur, asli dan yang ditimpa. Tidak ada data orang sungguhan."""
+import ctypes
+import io
+
+import cv2
+import numpy as np
+import pypdfium2 as pdfium
+import pypdfium2.raw as raw
+import pytest
+
+from model import tamper
+from model.image_loader import load_image
+from model.tamper import check_tamper, draw_preview, find_covered_text
+
+NAME = ("Rina Wulandari", (300, 270, 860, 330))
+EVENT = ("Webinar Contoh", (300, 450, 860, 510))
+PAPER = (236, 228, 210)
+
+
+def write(image, item):
+    text, (x0, _, _, y1) = item
+    cv2.putText(image, text, (x0 + 5, y1 - 12), cv2.FONT_HERSHEY_SIMPLEX, 1.9, (30, 30, 30), 4, cv2.LINE_AA)
+
+
+def certificate(texture=6.0):
+    noise = np.random.default_rng(7).normal(0, texture, (800, 1200, 1))
+    image = np.clip(np.array(PAPER) + noise, 0, 255).astype(np.uint8)
+    write(image, NAME)
+    write(image, EVENT)
+    return image
+
+
+def cover(image, item, color=PAPER):
+    image = image.copy()
+    x0, y0, x1, y1 = item[1]
+    cv2.rectangle(image, (x0 - 12, y0 - 12), (x1 + 12, y1 + 12), color, -1)
+    write(image, item)
+    return image
+
+
+def saved(image, quality):
+    if quality is None:
+        return image
+    return cv2.imdecode(cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, quality])[1], cv2.IMREAD_COLOR)
+
+
+def check(image):
+    return check_tamper(b"", image, [NAME, EVENT])
+
+
+@pytest.mark.parametrize("quality", [None, 95, 80])
+def test_original_passes(quality):
+    result = check(saved(certificate(), quality))
+    assert (result["status"], result["regions"]) == ("pass", [])
+
+
+@pytest.mark.parametrize("quality", [None, 95])
+def test_covered_name_is_suspect_and_only_that_area_is_marked(quality):
+    result = check(saved(cover(certificate(), NAME), quality))
+    assert (result["status"], result["code"]) == ("unclear", "tamper_suspect")
+    assert [region["text"] for region in result["regions"]] == ["Rina Wulandari"]
+
+
+def test_pixels_only_fail_when_a_limit_is_set(monkeypatch):
+    monkeypatch.setattr(tamper, "FAIL", 1.0)
+    assert check(cover(certificate(), NAME))["code"] == "tamper_patch"
+    assert check(certificate())["status"] == "pass"
+
+
+def test_signature_next_to_text_is_not_tampering():
+    image = certificate(texture=0)
+    x0, y0, x1, _ = NAME[1]
+    strokes = np.random.default_rng(3).normal(0, 20, (60, x1 - x0, 1))
+    image[y0 - 70:y0 - 10, x0:x1] = np.clip(image[y0 - 70:y0 - 10, x0:x1] + strokes, 0, 255).astype(np.uint8)
+    assert check(image)["regions"] == []
+
+
+def test_color_plate_of_the_design_is_not_tampering():
+    assert check(cover(certificate(), NAME, color=(180, 200, 240)))["status"] == "pass"
+
+
+def test_plain_background_is_reported_as_not_testable():
+    assert check(cover(certificate(texture=0), NAME))["code"] == "tamper_not_testable"
+
+
+def test_preview_marks_the_area_only_when_there_is_one():
+    image = cover(certificate(), NAME)
+    assert draw_preview(image, []) is None
+    assert draw_preview(image, check(image)["regions"])
+
+
+def add_text(document, page, text, x, y):
+    obj = raw.FPDFPageObj_NewTextObj(document.raw, b"Helvetica", 20.0)
+    encoded = ctypes.create_string_buffer((text + "\0").encode("utf-16-le"))
+    raw.FPDFText_SetText(obj, ctypes.cast(encoded, ctypes.POINTER(raw.FPDF_WCHAR)))
+    raw.FPDFPageObj_Transform(obj, 1, 0, 0, 1, x, y)
+    raw.FPDFPage_InsertObject(page.raw, obj)
+
+
+def text_pdf(plate_first=False, covered=False):
+    document = pdfium.PdfDocument.new()
+    page = document.new_page(600, 400)
+
+    def plate():
+        rect = raw.FPDFPageObj_CreateNewRect(90, 190, 300, 40)
+        raw.FPDFPageObj_SetFillColor(rect, 255, 255, 255, 255)
+        raw.FPDFPath_SetDrawMode(rect, raw.FPDF_FILLMODE_ALTERNATE, 0)
+        raw.FPDFPage_InsertObject(page.raw, rect)
+
+    if plate_first:
+        plate()
+    add_text(document, page, "Budi Santoso", 100, 200)
+    if covered:
+        plate()
+        add_text(document, page, "Rina Wulandari", 100, 200)
+    raw.FPDFPage_GenerateContent(page.raw)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()
+
+
+def test_pdf_with_covered_text_fails():
+    data = text_pdf(covered=True)
+    result = check_tamper(data, load_image(data), [])
+    assert (result["status"], result["code"]) == ("fail", "tamper_covered_text")
+    assert [region["text"] for region in result["regions"]] == ["Rina Wulandari"]
+    assert all(0 <= value <= 1 for value in result["regions"][0]["box"])
+
+
+def test_text_on_top_of_a_plate_is_a_normal_pdf():
+    assert find_covered_text(text_pdf(plate_first=True)) == []

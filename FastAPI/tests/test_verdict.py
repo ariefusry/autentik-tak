@@ -118,3 +118,9 @@ def test_internal_mismatch_is_never_asli(change):
 
 def test_internal_accepts_english_name_and_either_date():
     assert internal(event_names=["Nama Lain Sekali", EVENT], event_dates=[date(2022, 10, 20), DAY])["verdict"] == "asli"
+
+
+def test_suspected_tampering_blocks_asli_but_untestable_files_do_not():
+    assert internal(tamper={"key": "tamper", "status": "unclear"})["verdict"] == "tidak_pasti"
+    assert internal(tamper={"key": "tamper", "status": "fail"})["verdict"] == "palsu"
+    assert internal(tamper={"key": "tamper", "status": "skipped"})["verdict"] == "asli"

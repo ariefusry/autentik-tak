@@ -1,0 +1,170 @@
+"""Mencari teks yang ditimpa. Aturan murni, tanpa model.
+
+Dua tanda yang dicari:
+1. PDF: teks lama masih ada di bawah objek yang digambar belakangan.
+2. Piksel: latar di sekitar teks lebih bersih daripada semua sisi di luarnya padahal
+   warnanya sama. Pelat warna dari desain asli tidak dihitung karena warnanya berbeda.
+   Satu sisi yang ramai saja belum cukup, karena bisa berasal dari tanda tangan atau logo.
+
+Latar yang memang polos tidak bisa dinilai dengan cara kedua. Cara kedua juga hanya
+menghasilkan "tidak bisa dipastikan", kecuali TAMPER_FAIL diisi.
+"""
+import base64
+import ctypes
+import os
+
+import cv2
+import numpy as np
+import pypdfium2 as pdfium
+import pypdfium2.raw as raw
+
+SUSPECT = float(os.getenv("TAMPER_SUSPECT", "0.6"))
+FAIL = float(os.getenv("TAMPER_FAIL") or "inf")
+MAX_COLOR_GAP = float(os.getenv("TAMPER_MAX_COLOR_GAP", "12"))
+# Noise di sisi luar yang paling tenang; di bawah ini latar dianggap polos.
+MIN_NOISE = float(os.getenv("TAMPER_MIN_NOISE", "0.05"))
+
+MIN_TEXT_HEIGHT = 12
+MIN_PIXELS = 80
+PREVIEW_SIDE = 1400
+
+
+def _patch_score(gray, image, box):
+    """log2(noise sisi luar paling tenang / noise dalam) di latar teks, atau None kalau tidak bisa dinilai."""
+    x0, y0, x1, y1 = box
+    height = y1 - y0
+    pad, reach = max(2, int(0.1 * height)), max(12, int(1.2 * height))
+    rows, cols = gray.shape
+    left, top = max(0, x0 - reach), max(0, y0 - reach)
+    right, bottom = min(cols, x1 + reach), min(rows, y1 + reach)
+    area = gray[top:bottom, left:right]
+
+    kernel = min(99, max(3, int(height * 0.9) | 1))
+    background = cv2.medianBlur(area, kernel).astype(np.float32)
+    area = area.astype(np.float32)
+    ink = cv2.dilate((np.abs(area - background) > 14).astype(np.uint8), np.ones((7, 7))) > 0
+    inside = np.zeros_like(ink)
+    inside[max(0, y0 - pad - top):y1 + pad - top, max(0, x0 - pad - left):x1 + pad - left] = True
+
+    inner, outer = inside & ~ink, ~inside & ~ink
+    if inner.sum() < MIN_PIXELS or outer.sum() < MIN_PIXELS:
+        return None
+    noise = np.abs(area - cv2.GaussianBlur(area, (0, 0), 1.2))
+    ys, xs = np.mgrid[0:area.shape[0], 0:area.shape[1]]
+    sides = (ys < y0 - pad - top, ys >= y1 + pad - top, xs < x0 - pad - left, xs >= x1 + pad - left)
+    noise_in = float(noise[inner].mean())
+    noise_out = min(
+        (float(noise[outer & side].mean()) for side in sides if (outer & side).sum() >= MIN_PIXELS),
+        default=0.0,
+    )
+    if noise_out < MIN_NOISE:
+        return None
+    colors = image[top:bottom, left:right]
+    gap = np.abs(np.median(colors[inner], axis=0) - np.median(colors[outer], axis=0)).max()
+    if gap > MAX_COLOR_GAP:
+        return 0.0
+    return float(np.log2((noise_out + 0.05) / (noise_in + 0.05)))
+
+
+def find_patches(image, texts):
+    """texts: daftar (teks, (x0, y0, x1, y1)). Hasil: (area mencurigakan, jumlah teks yang bisa dinilai)."""
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    rows, cols = gray.shape
+    regions, tested = [], 0
+    for text, box in texts:
+        if box[3] - box[1] < MIN_TEXT_HEIGHT:
+            continue
+        score = _patch_score(gray, image, box)
+        if score is None:
+            continue
+        tested += 1
+        if score >= SUSPECT:
+            regions.append({
+                "text": text,
+                "score": round(score, 2),
+                "box": [box[0] / cols, box[1] / rows, box[2] / cols, box[3] / rows],
+            })
+    return regions, tested
+
+
+def _is_opaque_cover(obj):
+    if obj.type == raw.FPDF_PAGEOBJ_IMAGE:
+        # Gambar tembus pandang (logo, tanda tangan) tidak menutupi teks.
+        return not raw.FPDFPageObj_HasTransparency(obj.raw)
+    if obj.type != raw.FPDF_PAGEOBJ_PATH or raw.FPDFPageObj_HasTransparency(obj.raw):
+        return False
+    mode, stroke = ctypes.c_int(), ctypes.c_int()
+    if not raw.FPDFPath_GetDrawMode(obj.raw, mode, stroke) or mode.value == raw.FPDF_FILLMODE_NONE:
+        return False
+    # Hanya persegi; bentuk hiasan punya kotak pembatas yang jauh lebih besar dari isinya.
+    return raw.FPDFPath_CountSegments(obj.raw) in (4, 5)
+
+
+def find_covered_text(data):
+    """Teks PDF yang tertutup objek lebih baru lalu ditulisi teks lain di tempat yang sama."""
+    document = pdfium.PdfDocument(data)
+    try:
+        page = document[0]
+        width, height = page.get_size()
+        textpage = page.get_textpage()
+        texts, covered, regions = [], [], []
+        for obj in page.get_objects(max_depth=1):
+            box = obj.get_bounds()
+            if obj.type == raw.FPDF_PAGEOBJ_TEXT:
+                length = raw.FPDFTextObj_GetText(obj.raw, textpage.raw, None, 0)
+                buffer = (raw.FPDF_WCHAR * max(1, length // 2))()
+                raw.FPDFTextObj_GetText(obj.raw, textpage.raw, buffer, length)
+                text = bytes(buffer).decode("utf-16-le", "ignore").strip("\0 ")
+                if not text:
+                    continue
+                if any(_overlap(box, old) > 0.3 for old in covered):
+                    regions.append({
+                        "text": text,
+                        "score": None,
+                        "box": [box[0] / width, 1 - box[3] / height, box[2] / width, 1 - box[1] / height],
+                    })
+                texts.append(box)
+            elif _is_opaque_cover(obj):
+                hidden = [old for old in texts if _overlap(old, box) > 0.9]
+                covered += hidden
+                texts = [old for old in texts if old not in hidden]
+        return regions
+    finally:
+        document.close()
+
+
+def _overlap(box, other):
+    """Bagian box yang tertutup other, 0 sampai 1."""
+    wide = min(box[2], other[2]) - max(box[0], other[0])
+    tall = min(box[3], other[3]) - max(box[1], other[1])
+    area = (box[2] - box[0]) * (box[3] - box[1])
+    return wide * tall / area if wide > 0 and tall > 0 and area > 0 else 0.0
+
+
+def check_tamper(data, image, texts):
+    covered = find_covered_text(data) if data[:1024].lstrip().startswith(b"%PDF") else []
+    patches, tested = find_patches(image, texts)
+    top = max((region["score"] for region in patches), default=None)
+    if covered:
+        status, code = "fail", "tamper_covered_text"
+    elif top is not None:
+        status, code = ("fail", "tamper_patch") if top >= FAIL else ("unclear", "tamper_suspect")
+    elif tested:
+        status, code = "pass", "tamper_none"
+    else:
+        status, code = "skipped", "tamper_not_testable"
+    return {"key": "tamper", "status": status, "code": code, "score": top, "regions": covered + patches}
+
+
+def draw_preview(image, regions):
+    """Gambar sertifikat dengan kotak merah di area mencurigakan, sebagai JPEG base64."""
+    if not regions:
+        return None
+    rows, cols = image.shape[:2]
+    scale = min(1.0, PREVIEW_SIDE / max(rows, cols))
+    preview = cv2.cvtColor(cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2BGR)
+    rows, cols = preview.shape[:2]
+    for region in regions:
+        x0, y0, x1, y1 = region["box"]
+        cv2.rectangle(preview, (int(x0 * cols) - 4, int(y0 * rows) - 4), (int(x1 * cols) + 4, int(y1 * rows) + 4), (0, 0, 220), 3)
+    return base64.b64encode(cv2.imencode(".jpg", preview, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()).decode()
