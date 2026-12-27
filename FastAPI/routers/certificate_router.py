@@ -69,6 +69,7 @@ def verify_internal_certificate(
     tanggal_selesai: str = Form(None),
     nama_kegiatan: str = Form(...),
     nama_kegiatan_inggris: str = Form(None),
+    nim: str = Form(None),
     data: bytes = Depends(read_upload),
 ):
     try:
@@ -81,6 +82,7 @@ def verify_internal_certificate(
                 nama_kegiatan,
                 nama_kegiatan_inggris,
                 data,
+                nim,
             )
     except UnsupportedFile as error:
         raise HTTPException(415, str(error)) from error

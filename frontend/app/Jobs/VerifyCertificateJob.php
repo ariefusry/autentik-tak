@@ -59,6 +59,7 @@ class VerifyCertificateJob implements ShouldQueue
             ->attach('berkas', $fileContents, $filename)
             ->post($apiUrl . ($internal ? '/certificate/verify-internal' : '/certificate/verify'), [
                 'nama' => $participant->participant_name ?? $certificate->nama,
+                'nim' => $certificate->nim,
                 'tahun_akademik' => $certificate->tahun_akademik,
                 'penyelenggara' => $certificate->penyelenggara,
                 'tanggal_mulai' => $certificate->tanggal_mulai ?? $certificate->tanggal_kegiatan,

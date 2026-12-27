@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from model.verdict import check_date, check_event_evidence, check_text, decide, evaluate, evaluate_internal, find_dates
+from model.verdict import check_date, check_event_evidence, check_nim, check_text, decide, evaluate, evaluate_internal, find_dates
 
 OCR = (
     "SERTIFIKAT Diberikan kepada: Budi Santoso Atas partisipasinya sebagai Peserta dalam Webinar "
@@ -124,3 +124,23 @@ def test_suspected_tampering_blocks_asli_but_untestable_files_do_not():
     assert internal(tamper={"key": "tamper", "status": "unclear"})["verdict"] == "tidak_pasti"
     assert internal(tamper={"key": "tamper", "status": "fail"})["verdict"] == "palsu"
     assert internal(tamper={"key": "tamper", "status": "skipped"})["verdict"] == "asli"
+
+
+@pytest.mark.parametrize("texts, code", [
+    (["Budi Santoso 1301000001"], "nim_match"),
+    (["Budi 13O1000001", "(NIM: 1301000001)"], "nim_match"),
+    (["Budi Santoso tanpa nomor, 23 Oktober 2022"], "nim_not_found"),
+    (["Ketua NIDN 0412345678, NIP. 1987654321"], "nim_not_found"),
+    (["Budi Santoso 1301000007"], "nim_almost"),
+    (["Rina 1301999999"], "nim_mismatch"),
+    (["No. 13010000012345"], "nim_not_found"),
+    ([""], "nim_not_found"),
+])
+def test_nim_on_certificate(texts, code):
+    assert check_nim(texts, "1301000001")["code"] == code
+
+
+def test_only_a_different_nim_blocks_asli():
+    verdicts = {text: internal(nim=check_nim([text], "1301000001"))["verdict"]
+                for text in ("1301000001", "", "1301000007", "1301999999")}
+    assert list(verdicts.values()) == ["asli", "asli", "tidak_pasti", "tidak_pasti"]

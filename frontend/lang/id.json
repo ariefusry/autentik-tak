@@ -402,5 +402,10 @@
     "internal.reading": "Sertifikat sedang dibaca",
     "internal.readingHint": "Biasanya selesai dalam satu menit. Hasilnya muncul sendiri di halaman ini.",
     "internal.elapsed": "Sudah berjalan",
-    "internal.slow": "Lebih lama dari biasanya. Mungkin ada cek lain yang sedang antre."
+    "internal.slow": "Lebih lama dari biasanya. Mungkin ada cek lain yang sedang antre.",
+    "results.check_nim": "NIM di sertifikat",
+    "results.reason_nim_match": "NIM di sertifikat sama dengan yang diisi.",
+    "results.reason_nim_not_found": "Tidak ada NIM yang terbaca di sertifikat. Tidak semua sertifikat mencantumkannya.",
+    "results.reason_nim_almost": "NIM di sertifikat berbeda satu angka. Bisa salah baca, bisa juga NIM orang lain.",
+    "results.reason_nim_mismatch": "NIM di sertifikat berbeda dengan yang diisi."
 }
