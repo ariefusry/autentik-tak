@@ -4,6 +4,7 @@ import os
 import httpx
 
 TAVILY_URL = "https://api.tavily.com/search"
+MAX_PAGE = 50_000
 
 
 def search_event(nama_kegiatan, penyelenggara, year=None, max_results=10):
@@ -20,13 +21,20 @@ def search_event(nama_kegiatan, penyelenggara, year=None, max_results=10):
         response = httpx.post(
             TAVILY_URL,
             headers={"Authorization": f"Bearer {key}"},
-            json={"query": query[:400], "max_results": max_results, "search_depth": "basic", "country": "indonesia"},
+            json={"query": query[:400], "max_results": max_results, "search_depth": "basic", "country": "indonesia",
+                  "include_raw_content": "text"},
             timeout=30,
         )
         response.raise_for_status()
         items = response.json()["results"]
         return [
-            {"title": item.get("title"), "link": item.get("url"), "description": item.get("content") or "-"}
+            {
+                "title": item.get("title"),
+                "link": item.get("url"),
+                "description": item.get("content") or "-",
+                # Cuplikan sering tidak memuat tanggal acara, isi halamannya memuat
+                "page": (item.get("raw_content") or "")[:MAX_PAGE],
+            }
             for item in items
         ]
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:

@@ -18,11 +18,12 @@ def test_maps_results_and_sends_only_event_data(monkeypatch, key):
 
     def post(url, headers, json, timeout):
         sent.update(json)
-        return answer(200, {"results": [{"title": "T", "url": "https://a.id", "content": "isi"}]})
+        return answer(200, {"results": [{"title": "T", "url": "https://a.id", "content": "isi", "raw_content": "isi lengkap"}, {"title": "U", "url": "https://b.id", "content": "x", "raw_content": None}]})
 
     monkeypatch.setattr(httpx, "post", post)
     assert web_search.search_event("Webinar", "Lab", 2022) == [
-        {"title": "T", "link": "https://a.id", "description": "isi"}
+        {"title": "T", "link": "https://a.id", "description": "isi", "page": "isi lengkap"},
+        {"title": "U", "link": "https://b.id", "description": "x", "page": ""},
     ]
     assert sent["query"] == "Webinar Lab 2022"
 

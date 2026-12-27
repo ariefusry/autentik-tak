@@ -367,8 +367,8 @@
     "results.reason_date_mismatch": "The date on the certificate differs from the entry.",
     "results.reason_date_not_read": "No date could be read on the certificate.",
     "results.reason_date_not_given": "No event date was entered.",
-    "results.reason_evidence_found": "A web page mentions the event name, organizer and year.",
-    "results.reason_evidence_not_found": "No search result mentions the event name, organizer and year together.",
+    "results.reason_evidence_found": "A web page mentions the event name, organizer, month and year.",
+    "results.reason_evidence_not_found": "No web page mentions the event name, organizer, month and year together.",
     "results.reason_search_empty": "The search found no page about this event.",
     "results.reason_search_unavailable": "The search is currently unavailable.",
     "results.reason_tamper_not_checked": "The tampering check is not available yet.",
@@ -423,5 +423,6 @@
     "results.earlierNote": "These are results of earlier uploads, not of your current file.",
     "internal.reason_name_text_match": "The name of this NIM's owner was found on the certificate.",
     "internal.reason_name_text_mismatch": "The name of this NIM's owner was not found on the certificate.",
-    "internal.reason_name_text_partial": "The name of this NIM's owner only partly matches the certificate text."
+    "internal.reason_name_text_partial": "The name of this NIM's owner only partly matches the certificate text.",
+    "results.aiNoEvidence": "No web page is strong enough as evidence of this event."
 }

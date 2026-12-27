@@ -10,9 +10,9 @@ import numpy as np
 from model.ocr_loader import processor, model, reader, device
 from model.font_loader import predict_font
 from model.image_loader import load_image
-from model.llm_helper import compare_results, notes_to_text
+from model.llm_helper import summarize_page
 from model.tamper import check_tamper, draw_preview
-from model.verdict import check_nim, evaluate, evaluate_internal
+from model.verdict import check_nim, evaluate, evaluate_internal, page_text
 from model.web_search import search_event
 
 # Sisi terpanjang saat mencari letak teks. EasyOCR saja memuncak di 5,5 GB pada 2560 (bawaan), 4 GB pada 1920
@@ -238,22 +238,16 @@ def process_certificate(
         tamper,
     )
 
-    # === 7. Catatan LLM, tidak mengubah putusan ===
-    if google_results:
-        notes = compare_results(
-            {
-                "nama": nama_kegiatan,
-                "nama_inggris": nama_kegiatan_inggris,
-                "penyelenggara": penyelenggara,
-                "tanggal": event_dt.strftime("%Y-%m-%d") if event_dt else None,
-            },
-            google_results,
-        )
-        verifikasi_text = notes_to_text(notes) if notes else "Verifikasi AI tidak tersedia."
-    elif google_results is None:
+    # === 7. Ringkasan LLM dari halaman bukti, tidak mengubah putusan ===
+    if google_results is None:
         verifikasi_text = "Verifikasi AI tidak tersedia."
-    else:
+    elif not google_results:
         verifikasi_text = "Tidak ada hasil pencarian relevan."
+    elif not result["supporting_results"]:
+        verifikasi_text = "Tidak ada halaman web yang cukup kuat sebagai bukti acara ini."
+    else:
+        proof = google_results[result["supporting_results"][0]]
+        verifikasi_text = summarize_page(nama_kegiatan, page_text(proof), proof["link"]) or "Verifikasi AI tidak tersedia."
 
     by_key = {check["key"]: check for check in result["checks"]}
     match_scores = {
@@ -273,7 +267,8 @@ def process_certificate(
         "ocr_text": final_output,
         "ocr_details": final_texts,
         "font_results": font_results,
-        "google_results": google_results or [],
+        # Isi halaman hanya untuk mencari bukti, tidak ikut disimpan
+        "google_results": [{key: r[key] for key in ("title", "link", "description")} for r in google_results or []],
     }
 
 
