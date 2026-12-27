@@ -15,6 +15,11 @@ from model.tamper import check_tamper, draw_preview
 from model.verdict import evaluate, evaluate_internal
 from model.web_search import search_event
 
+# Sisi terpanjang saat mencari letak teks. EasyOCR saja memuncak di 5,5 GB pada 2560 (bawaan), 4 GB pada 1920
+# dengan hasil baca setara pada 8 sertifikat. Pada 1600 satu tanggal salah terbaca.
+OCR_CANVAS = 1920
+
+
 def parse_date(value):
     if not value:
         return None
@@ -58,7 +63,7 @@ def read_certificate(file_data, penyelenggara, targets):
     )
 
     # === 3. OCR EasyOCR (global reader) ===
-    results = reader.readtext(thresh)
+    results = reader.readtext(thresh, canvas_size=OCR_CANVAS)
     
     # === 4. OCR TroCR (FILTERED) ===
     final_texts = []
