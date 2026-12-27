@@ -399,5 +399,8 @@
     "internal.present": "Recorded as present",
     "internal.notPresent": "Not recorded as present",
     "internal.presentNote": "This is attendance only. Upload the certificate to check whether the file is authentic.",
-    "internal.reading": "The certificate is being read. This usually takes under a minute."
+    "internal.reading": "Reading the certificate",
+    "internal.readingHint": "This usually takes under a minute. The result appears here on its own.",
+    "internal.elapsed": "Running for",
+    "internal.slow": "This is taking longer than usual. Other checks may be waiting in line."
 }

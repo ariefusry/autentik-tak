@@ -399,5 +399,8 @@
     "internal.present": "Tercatat hadir",
     "internal.notPresent": "Tidak tercatat hadir",
     "internal.presentNote": "Ini hanya kehadiran. Unggah sertifikatnya untuk memeriksa apakah berkasnya asli.",
-    "internal.reading": "Sertifikat sedang dibaca. Biasanya selesai dalam satu menit."
+    "internal.reading": "Sertifikat sedang dibaca",
+    "internal.readingHint": "Biasanya selesai dalam satu menit. Hasilnya muncul sendiri di halaman ini.",
+    "internal.elapsed": "Sudah berjalan",
+    "internal.slow": "Lebih lama dari biasanya. Mungkin ada cek lain yang sedang antre."
 }
