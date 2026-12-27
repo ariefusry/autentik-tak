@@ -100,6 +100,13 @@ class VerifyCertificateJob implements ShouldQueue
             }
         }
 
+        $certificate->file_hash = hash('sha256', $fileContents);
+        $certificate->certificate_number = Certificate::findNumber($result['ocr_text'] ?? null);
+        // Some organisers print one letter number on a whole batch, so this never changes the verdict
+        if ($verdict === 'asli' && $certificate->numberUsedBySomeoneElse()) {
+            $checks[] = ['key' => 'number', 'status' => 'info', 'code' => 'number_reused', 'score' => null];
+        }
+
         $certificate->update([
             'final_score' => $scores ? array_sum($scores) / count($scores) : 0,
             'verdict' => $verdict,

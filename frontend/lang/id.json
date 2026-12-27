@@ -407,5 +407,10 @@
     "results.reason_nim_match": "NIM di sertifikat sama dengan yang diisi.",
     "results.reason_nim_not_found": "Tidak ada NIM yang terbaca di sertifikat. Tidak semua sertifikat mencantumkannya.",
     "results.reason_nim_almost": "NIM di sertifikat berbeda satu angka. Bisa salah baca, bisa juga NIM orang lain.",
-    "results.reason_nim_mismatch": "NIM di sertifikat berbeda dengan yang diisi."
+    "results.reason_nim_mismatch": "NIM di sertifikat berbeda dengan yang diisi.",
+    "results.earlierTitle": "Sertifikat ini sudah pernah dicek :count kali",
+    "admin.checkOf": "Cek ke-:number dari :total",
+    "results.check_number": "Nomor sertifikat",
+    "results.reason_number_reused": "Nomor ini juga ada di sertifikat orang lain yang pernah dicek. Bisa wajar kalau penyelenggara memakai satu nomor untuk semua peserta.",
+    "results.checkStatus_info": "Info"
 }

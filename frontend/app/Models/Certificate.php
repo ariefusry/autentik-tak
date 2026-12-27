@@ -28,6 +28,8 @@ class Certificate extends Model
         'nama_kegiatan',
         'nama_kegiatan_inggris',
         'berkas',
+        'file_hash',
+        'certificate_number',
         'is_verified',
         'verdict',
         'failed_at',
@@ -43,6 +45,64 @@ class Certificate extends Model
     public function event()
     {
         return $this->belongsTo(Event::class);
+    }
+
+    /**
+     * Finished checks of the same certificate: same file, or same event and person.
+     */
+    public function sameCertificate()
+    {
+        return static::whereNotNull('verdict')->where(function ($query) {
+            if ($this->certificate_type === 'internal') {
+                $query->where(fn ($same) => $same->where('event_id', $this->event_id)->where('nim', $this->nim));
+            } else {
+                $query->where(fn ($same) => $same->where('certificate_type', 'external')
+                    ->where('nama', $this->nama)->where('nama_kegiatan', $this->nama_kegiatan));
+            }
+            if ($this->file_hash) {
+                $query->orWhere('file_hash', $this->file_hash);
+            }
+        });
+    }
+
+    /**
+     * Admins see every earlier check, users only their own and guests none,
+     * so nobody can look up the verdicts of someone else's NIM.
+     */
+    public function earlierChecks(?User $viewer)
+    {
+        if (!$viewer) {
+            return collect();
+        }
+
+        return $this->sameCertificate()
+            ->when($this->id, fn ($query) => $query->where('id', '<', $this->id))
+            ->when(!$viewer->isAdmin(), fn ($query) => $query->where('user_id', $viewer->id))
+            ->latest('id')->get();
+    }
+
+    /**
+     * Number such as "No. 756/AKDL/LABIF/2025" in the text read from a certificate.
+     */
+    public static function findNumber(?string $text): ?string
+    {
+        return preg_match('~\b(?:No|Nomor|Number)\b[\s.:]*([A-Z0-9][\w.-]*(?:/[\w.-]+){2,})~i', $text ?? '', $match)
+            ? mb_substr(mb_strtoupper(rtrim($match[1], '.-')), 0, 100)
+            : null;
+    }
+
+    /**
+     * Whether an earlier "asli" certificate of another person has the same number.
+     */
+    public function numberUsedBySomeoneElse(): bool
+    {
+        return $this->certificate_number && static::where('certificate_number', $this->certificate_number)
+            ->where('id', '<', $this->id)
+            ->where('verdict', 'asli')
+            ->get(['nim', 'nama'])
+            ->contains(fn ($other) => $this->nim && $other->nim
+                ? $other->nim !== $this->nim
+                : mb_strtolower(trim($other->nama)) !== mb_strtolower(trim($this->nama)));
     }
 
     /**

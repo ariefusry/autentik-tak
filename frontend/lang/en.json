@@ -407,5 +407,10 @@
     "results.reason_nim_match": "The NIM on the certificate is the one entered.",
     "results.reason_nim_not_found": "No NIM was read on the certificate. Not every certificate has one.",
     "results.reason_nim_almost": "The NIM on the certificate differs by one digit. It may be a reading error or someone else's NIM.",
-    "results.reason_nim_mismatch": "The NIM on the certificate is not the one entered."
+    "results.reason_nim_mismatch": "The NIM on the certificate is not the one entered.",
+    "results.earlierTitle": "Earlier checks of this certificate: :count",
+    "admin.checkOf": "Check :number of :total",
+    "results.check_number": "Certificate number",
+    "results.reason_number_reused": "This number is also on someone else's certificate checked earlier. That can be normal when an organiser uses one number for every participant.",
+    "results.checkStatus_info": "Info"
 }
