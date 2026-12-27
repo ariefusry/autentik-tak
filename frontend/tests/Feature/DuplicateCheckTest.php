@@ -75,6 +75,35 @@ class DuplicateCheckTest extends TestCase
             ->assertSee('Cek ke-1 dari 3')->assertSee('Cek ke-2 dari 3')->assertSee('Cek ke-3 dari 3')->assertDontSee('dari 1');
     }
 
+    public function test_earlier_checks_say_whether_the_file_was_the_same(): void
+    {
+        $this->check($this->admin, ['file_hash' => null]);
+        $this->check($this->admin, ['file_hash' => 'a']);
+        $other = $this->check($this->admin, ['file_hash' => 'b']);
+        $same = $this->check($this->admin, ['file_hash' => 'a']);
+        $otherNim = $this->check($this->admin, ['file_hash' => 'a', 'nim' => '222']);
+        $this->actingAs($this->admin);
+
+        $this->get("/cek-internal/hasil/{$other->public_token}")->assertSee('NIM dan kegiatan ini sudah pernah dicek 2 kali')
+            ->assertSee('file berbeda')->assertDontSee('file sama persis');
+        $this->get("/cek-internal/hasil/{$same->public_token}")->assertSee('file berbeda')->assertSee('file sama persis');
+        $this->get("/cek-internal/hasil/{$otherNim->public_token}")->assertSee('Data atau file ini sudah pernah dicek 2 kali');
+    }
+
+    public function test_internal_reasons_speak_of_the_event_data(): void
+    {
+        $certificate = $this->check($this->admin);
+        $certificate->analysisResults()->create(['analysis_version' => 'v2.0', 'checks' => [
+            ['key' => 'event_name', 'status' => 'fail', 'code' => 'text_mismatch'],
+            ['key' => 'nim', 'status' => 'pass', 'code' => 'nim_match'],
+        ]]);
+        $url = "/cek-internal/hasil/{$certificate->public_token}";
+
+        $this->get($url)->assertSee('Data kegiatan ini tidak ditemukan di sertifikat.')->assertSee('NIM di sertifikat sama')->assertDontSee('ejaannya');
+        $certificate->update(['certificate_type' => 'external']);
+        $this->actingAs($this->admin)->get("/admin/certificate/{$certificate->id}/result")->assertSee('ejaannya');
+    }
+
     public function test_external_checks_match_on_file_or_on_name_and_event(): void
     {
         $external = ['certificate_type' => 'external', 'event_id' => null, 'nim' => null];

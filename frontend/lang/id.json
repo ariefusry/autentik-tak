@@ -408,9 +408,17 @@
     "results.reason_nim_not_found": "Tidak ada NIM yang terbaca di sertifikat. Tidak semua sertifikat mencantumkannya.",
     "results.reason_nim_almost": "NIM di sertifikat berbeda satu angka. Bisa salah baca, bisa juga NIM orang lain.",
     "results.reason_nim_mismatch": "NIM di sertifikat berbeda dengan yang diisi.",
-    "results.earlierTitle": "Sertifikat ini sudah pernah dicek :count kali",
+    "results.earlierTitle": "Data atau file ini sudah pernah dicek :count kali",
     "admin.checkOf": "Cek ke-:number dari :total",
     "results.check_number": "Nomor sertifikat",
     "results.reason_number_reused": "Nomor ini juga ada di sertifikat orang lain yang pernah dicek. Bisa wajar kalau penyelenggara memakai satu nomor untuk semua peserta.",
-    "results.checkStatus_info": "Info"
+    "results.checkStatus_info": "Info",
+    "internal.earlierTitle": "NIM dan kegiatan ini sudah pernah dicek :count kali",
+    "results.sameFile": "file sama persis",
+    "results.otherFile": "file berbeda",
+    "internal.reason_text_match": "Data kegiatan ini ditemukan di sertifikat.",
+    "internal.reason_text_mismatch": "Data kegiatan ini tidak ditemukan di sertifikat.",
+    "internal.reason_text_partial": "Data kegiatan ini hanya sebagian mirip dengan teks sertifikat.",
+    "internal.reason_date_mismatch": "Tanggal di sertifikat berbeda dari data kegiatan ini.",
+    "internal.reason_date_not_given": "Tanggal kegiatan ini belum ada di database."
 }
