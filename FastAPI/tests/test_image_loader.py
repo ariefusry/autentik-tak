@@ -49,3 +49,9 @@ def test_too_many_pixels_are_rejected(monkeypatch):
     monkeypatch.setattr(image_loader, "MAX_PIXELS", 1000)
     with pytest.raises(UnsupportedFile):
         load_image(picture("PNG"))
+
+
+def test_scan_in_pdf_keeps_its_own_pixels():
+    buffer = io.BytesIO()
+    Image.new("RGB", (1300, 900), RED).save(buffer, "PDF", resolution=100)
+    assert load_image(buffer.getvalue()).shape == (900, 1300, 3)

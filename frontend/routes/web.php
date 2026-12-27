@@ -55,6 +55,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('certificate.file-url');
     Route::get('certificate/{id}/file', [CertificateController::class, 'getCertificateFileProxy'])
         ->name('certificate.file-proxy');
+    Route::get('certificate/{id}/highlight', [CertificateController::class, 'showHighlight'])
+        ->name('certificate.highlight');
 });
 
 // Register

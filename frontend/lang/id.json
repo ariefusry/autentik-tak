@@ -384,5 +384,16 @@
     "results.check_attendance": "Daftar hadir",
     "results.reason_attendance_found": "NIM tercatat hadir di kegiatan ini.",
     "results.reason_attendance_not_found": "NIM tidak tercatat hadir di kegiatan ini. Periksa lagi NIM dan kegiatannya.",
-    "form.internalElsewhere": "Sertifikat dari kegiatan Telkom?"
+    "form.internalElsewhere": "Sertifikat dari kegiatan Telkom?",
+    "results.reason_tamper_none": "Tidak ditemukan tanda timpaan. Ini bukan bukti bahwa berkas bebas suntingan.",
+    "results.reason_tamper_suspect": "Ada area teks yang latarnya berbeda dari sekitarnya. Belum cukup untuk menyebut palsu.",
+    "results.reason_tamper_patch": "Latar di balik teks tampak ditimpa: jauh lebih bersih daripada sekitarnya padahal warnanya sama.",
+    "results.reason_tamper_covered_text": "Di dalam PDF ada teks lama yang ditutup lalu ditulisi teks lain.",
+    "results.reason_tamper_not_testable": "Latar sertifikat terlalu polos atau teksnya terlalu kecil untuk diperiksa.",
+    "results.suspiciousText": "Area mencurigakan:",
+    "results.highlightAlt": "Sertifikat dengan kotak merah di area mencurigakan",
+    "results.checkStatus_tamper_pass": "Tidak ada tanda",
+    "results.checkStatus_tamper_fail": "Ada tanda",
+    "results.checkStatus_tamper_unclear": "Belum jelas",
+    "results.checkStatus_tamper_skipped": "Belum dicek"
 }

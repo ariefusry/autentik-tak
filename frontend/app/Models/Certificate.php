@@ -58,6 +58,14 @@ class Certificate extends Model
         $this->deleteFile();
     }
 
+    /**
+     * Copy of the certificate with the suspicious areas marked.
+     */
+    public function highlightPath(): string
+    {
+        return "highlights/{$this->id}.jpg";
+    }
+
     public function deleteFile(): void
     {
         if ($this->berkas) {

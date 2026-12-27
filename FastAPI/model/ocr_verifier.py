@@ -11,6 +11,7 @@ from model.ocr_loader import processor, model, reader, device
 from model.font_loader import predict_font
 from model.image_loader import load_image
 from model.llm_helper import compare_results, notes_to_text
+from model.tamper import check_tamper, draw_preview
 from model.verdict import evaluate, evaluate_internal
 from model.web_search import search_event
 
@@ -38,7 +39,7 @@ def date_variations(dt):
 
 
 def read_certificate(file_data, penyelenggara, targets):
-    """OCR dan font. targets menentukan teks mana yang font-nya diperiksa."""
+    """OCR, font, dan cek timpaan. targets menentukan teks mana yang font-nya diperiksa."""
     # RGB untuk semua jenis file
     img = load_image(file_data)
 
@@ -189,7 +190,14 @@ def read_certificate(file_data, penyelenggara, targets):
         if item["confidence"] > 0.01
     ])
 
-    return final_output, final_texts, font_results
+    # Teks yang nyaris tidak terbaca biasanya hiasan, bukan tulisan
+    tamper = check_tamper(file_data, img, [
+        (item["text"], tuple(item["bbox"][key] for key in ("x_min", "y_min", "x_max", "y_max")))
+        for item in font_results
+        if item["ocr_confidence"] >= 0.3
+    ])
+
+    return final_output, final_texts, font_results, tamper, draw_preview(img, tamper["regions"])
 
 
 def process_certificate(
@@ -203,7 +211,7 @@ def process_certificate(
     file_data
 ):
     event_dt = parse_date(tanggal_selesai) or parse_date(tanggal_mulai)
-    final_output, final_texts, font_results = read_certificate(file_data, penyelenggara, {
+    final_output, final_texts, font_results, tamper, tamper_preview = read_certificate(file_data, penyelenggara, {
         "nama": nama,
         "nama_kegiatan": nama_kegiatan,
         "penyelenggara": penyelenggara,
@@ -222,6 +230,7 @@ def process_certificate(
         penyelenggara,
         event_dt.date() if event_dt else None,
         google_results,
+        tamper,
     )
 
     # === 7. Catatan LLM, tidak mengubah putusan ===
@@ -252,6 +261,7 @@ def process_certificate(
     return {
         "verdict": result["verdict"],
         "checks": result["checks"],
+        "tamper_preview": tamper_preview,
         "supporting_results": result["supporting_results"],
         "match_scores": match_scores,
         "verifikasi_ai": verifikasi_text,
@@ -273,7 +283,7 @@ def process_internal_certificate(
 ):
     """Sertifikat internal: dicocokkan dengan data kegiatan Telkom, tanpa pencarian web."""
     start, end = parse_date(tanggal_mulai), parse_date(tanggal_selesai)
-    final_output, final_texts, font_results = read_certificate(file_data, penyelenggara, {
+    final_output, final_texts, font_results, tamper, tamper_preview = read_certificate(file_data, penyelenggara, {
         "nama": nama,
         "nama_kegiatan": nama_kegiatan,
         "penyelenggara": penyelenggara,
@@ -285,10 +295,12 @@ def process_internal_certificate(
         [nama_kegiatan, nama_kegiatan_inggris],
         penyelenggara,
         [dt.date() for dt in (start, end) if dt],
+        tamper,
     )
     return {
         "verdict": result["verdict"],
         "checks": result["checks"],
+        "tamper_preview": tamper_preview,
         "ocr_text": final_output,
         "ocr_details": final_texts,
         "font_results": font_results,

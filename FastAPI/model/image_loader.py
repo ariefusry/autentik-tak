@@ -3,6 +3,7 @@ import io
 
 import numpy as np
 import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 from PIL import Image, ImageOps
 
 MAX_SIDE = 3200
@@ -14,11 +15,29 @@ class UnsupportedFile(ValueError):
     """File bukan PDF, JPG, atau PNG yang bisa dibaca."""
 
 
+def _full_page_image(page):
+    """Piksel asli kalau halaman hanya berisi satu gambar, supaya jejak suntingan tidak hilang karena render ulang."""
+    objects = list(page.get_objects(max_depth=1))
+    if len(objects) != 1 or objects[0].type != pdfium_c.FPDF_PAGEOBJ_IMAGE or page.get_rotation():
+        return None
+    a, b, c, d, e, f = objects[0].get_matrix().get()
+    width, height = page.get_size()
+    if b or c or abs(e) > 1 or abs(f) > 1 or abs(a - width) > 1 or abs(d - height) > 1:
+        return None
+    columns, rows = objects[0].get_px_size()
+    if max(columns, rows) < 1000 or columns * rows > MAX_PIXELS:
+        return None
+    return objects[0].get_bitmap(render=False).to_pil().convert("RGB")
+
+
 def _load_pdf(data):
     try:
         document = pdfium.PdfDocument(data)
         try:
             page = document[0]
+            scan = _full_page_image(page)
+            if scan is not None:
+                return scan
             # Skala dihitung dari ukuran halaman supaya halaman raksasa tidak memenuhi memori.
             scale = min(PDF_DPI / 72, MAX_SIDE / max(page.get_size()))
             return page.render(scale=scale).to_pil().convert("RGB")
