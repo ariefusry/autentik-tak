@@ -367,8 +367,8 @@
     "results.reason_date_mismatch": "Tanggal di sertifikat berbeda dari isian.",
     "results.reason_date_not_read": "Tidak ada tanggal yang terbaca di sertifikat.",
     "results.reason_date_not_given": "Tanggal kegiatan tidak diisi.",
-    "results.reason_evidence_found": "Ada halaman web yang memuat nama kegiatan, penyelenggara, dan tahunnya.",
-    "results.reason_evidence_not_found": "Tidak ada hasil pencarian yang memuat nama kegiatan, penyelenggara, dan tahunnya sekaligus.",
+    "results.reason_evidence_found": "Ada halaman web yang memuat nama kegiatan, penyelenggara, serta bulan dan tahunnya.",
+    "results.reason_evidence_not_found": "Tidak ada halaman web yang memuat nama kegiatan, penyelenggara, serta bulan dan tahunnya sekaligus.",
     "results.reason_search_empty": "Pencarian tidak menemukan halaman tentang kegiatan ini.",
     "results.reason_search_unavailable": "Pencarian sedang tidak tersedia.",
     "results.reason_tamper_not_checked": "Pemeriksaan timpaan belum tersedia.",
@@ -423,5 +423,6 @@
     "results.earlierNote": "Ini hasil unggahan sebelumnya, bukan hasil file Anda sekarang.",
     "internal.reason_name_text_match": "Nama pemilik NIM ini ditemukan di sertifikat.",
     "internal.reason_name_text_mismatch": "Nama pemilik NIM ini tidak ditemukan di sertifikat.",
-    "internal.reason_name_text_partial": "Nama pemilik NIM ini hanya sebagian mirip dengan teks sertifikat."
+    "internal.reason_name_text_partial": "Nama pemilik NIM ini hanya sebagian mirip dengan teks sertifikat.",
+    "results.aiNoEvidence": "Tidak ada halaman web yang cukup kuat sebagai bukti acara ini."
 }

@@ -74,3 +74,26 @@ def test_internal_endpoint_checks_the_nim(client):
         data={**FORM, "tanggal_mulai": "2022-10-23", "nim": "1301000001"}, files={"berkas": ("a.png", png())}, headers=HEADERS,
     )
     assert {c["key"]: c["code"] for c in response.json()["checks"]}["nim"] == "nim_not_found"
+
+
+def test_page_that_proves_the_event_is_summarised_but_not_returned(client, monkeypatch):
+    from model import ocr_verifier
+
+    asked = []
+    pages = [
+        {"title": "Lain", "link": "https://a.id", "description": "-", "page": "tahun 2022"},
+        {"title": "Webinar Keamanan Data Pribadi", "link": "https://b.id", "description": "-", "page": "Laboratorium Contoh, 23 Oktober 2022"},
+    ]
+    monkeypatch.setattr(ocr_verifier, "search_event", lambda *args: pages)
+    monkeypatch.setattr(ocr_verifier, "summarize_page", lambda *args: asked.append(args) or "Ringkasan")
+    send = lambda: client.post(
+        "/certificate/verify", data={**FORM, "tanggal_mulai": "2022-10-23"}, files={"berkas": ("a.png", png())}, headers=HEADERS
+    ).json()
+
+    body = send()
+    assert body["verifikasi_ai"] == "Ringkasan" and body["supporting_results"] == [1]
+    assert all(set(item) == {"title", "link", "description"} for item in body["google_results"])
+    assert asked[0][2] == "https://b.id" and "Budi" not in str(asked)
+
+    del pages[1]
+    assert "cukup kuat" in send()["verifikasi_ai"] and len(asked) == 1

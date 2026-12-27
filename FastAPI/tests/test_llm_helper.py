@@ -5,12 +5,13 @@ import pytest
 
 from model import llm_helper
 
-RESULTS = [{"title": "A", "description": "a"}, {"title": "B", "description": "b"}]
-EVENT = {"nama": "Webinar", "penyelenggara": "Lab", "tanggal": "2022-10-23"}
+PAGE = "Webinar Keamanan Data oleh Laboratorium Contoh, 23 Oktober 2022 di Zoom"
+LINK = "https://a.id"
 
 
-def note(index=0, same_event="yes", reason="cocok"):
-    return {"index": index, "same_event": same_event, "reason": reason}
+def answer(**changes):
+    return json.dumps({"summary": "Webinar tentang data.", "event_name": "Webinar Keamanan Data",
+                       "organizer": "Laboratorium Contoh", "event_date": "23 Oktober 2022", **changes})
 
 
 def reply(content, status=200):
@@ -18,52 +19,51 @@ def reply(content, status=200):
     return httpx.Response(status, json=body, request=httpx.Request("POST", llm_helper.GROQ_URL))
 
 
-def test_negative_answer_containing_ya_stays_negative():
-    content = json.dumps({"results": [note(same_event="no", reason="Tidak, acaranya berbeda")]})
-    assert llm_helper.parse_notes(content, 2)[0]["same_event"] == "no"
+def test_summary_lists_quotes_and_source():
+    assert llm_helper.to_text(answer(), PAGE, LINK).splitlines() == [
+        "Webinar tentang data.", "Nama acara: Webinar Keamanan Data", "Penyelenggara: Laboratorium Contoh",
+        "Waktu: 23 Oktober 2022", "Sumber: https://a.id",
+    ]
 
 
-@pytest.mark.parametrize("content", ["YA Sesuai", "[]", '{"results": []}',
-                                     '{"results": [{"index": 9, "same_event": "yes", "reason": ""}]}',
-                                     '{"results": [{"index": 0, "same_event": "ya", "reason": ""}]}'])
+@pytest.mark.parametrize("value", [None, "", "24 Oktober 2023", "Universitas Karangan", 5])
+def test_quote_that_is_not_on_the_page_is_dropped(value):
+    assert "Waktu" not in llm_helper.to_text(answer(event_date=value), PAGE, LINK)
+
+
+@pytest.mark.parametrize("content", ["Asli", "[]", "{}", '{"summary": " "}', '{"summary": 1}'])
 def test_invalid_answer_is_rejected(content):
     with pytest.raises(ValueError):
-        llm_helper.parse_notes(content, 2)
+        llm_helper.to_text(content, PAGE, LINK)
 
 
 def test_falls_back_to_second_model(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.delenv("GROQ_MODEL", raising=False)
+    monkeypatch.delenv("GROQ_FALLBACK_MODEL", raising=False)
     used = []
 
     def post(url, headers, json, timeout):
         used.append(json["model"])
-        return reply("", 429) if len(used) == 1 else reply('{"results": [{"index": 1, "same_event": "unclear", "reason": "x"}]}')
+        return reply("", 429) if len(used) == 1 else reply(answer())
 
     monkeypatch.setattr(httpx, "post", post)
-    assert llm_helper.compare_results(EVENT, RESULTS)[0]["index"] == 1
+    assert llm_helper.summarize_page("Webinar", PAGE, LINK).startswith("Webinar tentang data.")
     assert used == ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
 
 
 def test_no_key_or_network_failure_returns_none(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    assert llm_helper.compare_results(EVENT, RESULTS) is None
+    assert llm_helper.summarize_page("Webinar", PAGE, LINK) is None
     monkeypatch.setenv("GROQ_API_KEY", "test")
 
     def fail(*args, **kwargs):
         raise httpx.ConnectError("mati")
 
     monkeypatch.setattr(httpx, "post", fail)
-    assert llm_helper.compare_results(EVENT, RESULTS) is None
+    assert llm_helper.summarize_page("Webinar", PAGE, LINK) is None
 
 
-def test_long_snippets_are_cut(monkeypatch):
-    monkeypatch.setenv("GROQ_API_KEY", "test")
-    sent = {}
-
-    def post(url, headers, json, timeout):
-        sent.update(json)
-        return reply('{"results": [{"index": 0, "same_event": "no", "reason": "x"}]}')
-
-    monkeypatch.setattr(httpx, "post", post)
-    llm_helper.compare_results(EVENT, [{"title": "A", "description": "z" * 5000}])
-    assert sent["messages"][1]["content"].count("z") == llm_helper.MAX_SNIPPET
+def test_long_page_is_cut_around_the_event():
+    cut = llm_helper.cut_page("z " * 20000 + PAGE + " y" * 20000, "Webinar Keamanan Data")
+    assert PAGE in cut and len(cut) == llm_helper.MAX_PAGE

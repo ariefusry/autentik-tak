@@ -16,6 +16,7 @@ class CertificateController extends Controller
 
         $translations = [
             'Tidak ada hasil pencarian relevan.' => __('results.noSearchResults'),
+            'Tidak ada halaman web yang cukup kuat sebagai bukti acara ini.' => __('results.aiNoEvidence'),
             'Verifikasi AI tidak tersedia.' => __('results.aiNotAvailable'),
         ];
 

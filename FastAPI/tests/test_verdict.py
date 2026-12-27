@@ -45,6 +45,19 @@ def test_evidence_must_come_from_one_page():
     assert run(split)["verdict"] == "tidak_pasti"
 
 
+@pytest.mark.parametrize("when, code", [
+    ("23 Oktober 2022", "evidence_found"),
+    ("22 Oktober 2022", "evidence_found"),
+    ("Oktober 2022", "evidence_found"),
+    ("Best courses in 2022", "evidence_not_found"),
+    ("23 November 2022", "evidence_not_found"),
+    ("Oktober 2021, diperbarui 2022", "evidence_not_found"),
+])
+def test_page_must_mention_the_month_of_the_event(when, code):
+    page = {"title": EVENT, "description": "-", "page": f"{ORGANIZER}, {when}"}
+    assert check_event_evidence([page], [EVENT], ORGANIZER, DAY)[0]["code"] == code
+
+
 def test_other_year_of_the_same_event_is_not_evidence():
     old = {"title": EVENT, "description": "Laboratorium Contoh, 2019"}
     assert run([old])["verdict"] == "tidak_pasti"

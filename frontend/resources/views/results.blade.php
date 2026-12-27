@@ -266,7 +266,7 @@
                 </div>
                 
                 @if(isset($verifikasi_ai))
-                <div class="text-gray-800 dark:text-gray-200 leading-relaxed bg-gray-50 dark:bg-[#333334] p-6 rounded-xl border-l-4 border-green-500">
+                <div class="text-gray-800 dark:text-gray-200 leading-relaxed break-words bg-gray-50 dark:bg-[#333334] p-6 rounded-xl border-l-4 border-green-500">
                     {!! nl2br(e($verifikasi_ai)) !!}
                 </div>
                 @else

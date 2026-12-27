@@ -110,8 +110,21 @@ def check_date(ocr_text, event_date):
     return _check("date", "fail", "date_mismatch")
 
 
+def mentions_month(text, day):
+    """Tanggal di sertifikat bisa tanggal terbit, jadi cukup bulan dan tahun yang sama."""
+    if day is None:
+        return False
+    if any((found.year, found.month) == (day.year, day.month) for found in find_dates(text)):
+        return True
+    return any(_month(word) == day.month for word in re.findall(rf"\b([^\W\d_]{{3,9}})\.?,?\s+{day.year}\b", text))
+
+
+def page_text(item):
+    return " ".join(item.get(key) or "" for key in ("title", "description", "page"))
+
+
 def check_event_evidence(results, event_names, organizer, event_date):
-    """Bukti acara: satu hasil harus memuat nama acara, penyelenggara, dan tahunnya.
+    """Bukti acara: satu halaman harus memuat nama acara, penyelenggara, serta bulan dan tahunnya.
 
     results None berarti pencarian gagal, bukan berarti acara tidak ada.
     """
@@ -123,11 +136,10 @@ def check_event_evidence(results, event_names, organizer, event_date):
     names = [n for n in event_names if len(_normalize(n).replace(" ", "")) >= MIN_TEXT_CHARS]
     supporting = []
     for index, item in enumerate(results):
-        text = f"{item.get('title') or ''} {item.get('description') or ''}"
+        text = page_text(item)
         same_event = any(text_score(text, n) >= TEXT_PASS for n in names)
         same_organizer = check_text("organizer", text, organizer)["status"] == "pass"
-        same_year = event_date is not None and str(event_date.year) in re.findall(r"\b\d{4}\b", text)
-        if same_event and same_organizer and same_year:
+        if same_event and same_organizer and mentions_month(text, event_date):
             supporting.append(index)
     if supporting:
         return _check("event_evidence", "pass", "evidence_found"), supporting

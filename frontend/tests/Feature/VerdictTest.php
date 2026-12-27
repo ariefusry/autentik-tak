@@ -74,7 +74,7 @@ class VerdictTest extends TestCase
         $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")
             ->assertOk()
             ->assertSee($label)
-            ->assertSee('Tidak ada hasil pencarian yang memuat nama kegiatan');
+            ->assertSee('Tidak ada halaman web yang memuat nama kegiatan');
         $this->actingAs($this->user)->get('/history')->assertOk()->assertSee($label);
         $this->actingAs($this->user)->postJson('/api/certificates/check-status', ['ids' => [$certificate->id]])
             ->assertJson(['statuses' => [$certificate->id => $status]]);
