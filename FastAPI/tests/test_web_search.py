@@ -1,0 +1,43 @@
+import httpx
+import pytest
+
+from model import web_search
+
+
+def answer(status, body):
+    return httpx.Response(status, json=body, request=httpx.Request("POST", web_search.TAVILY_URL))
+
+
+@pytest.fixture
+def key(monkeypatch):
+    monkeypatch.setenv("TAVILY_API_KEY", "test")
+
+
+def test_maps_results_and_sends_only_event_data(monkeypatch, key):
+    sent = {}
+
+    def post(url, headers, json, timeout):
+        sent.update(json)
+        return answer(200, {"results": [{"title": "T", "url": "https://a.id", "content": "isi"}]})
+
+    monkeypatch.setattr(httpx, "post", post)
+    assert web_search.search_event("Webinar", "Lab", 2022) == [
+        {"title": "T", "link": "https://a.id", "description": "isi"}
+    ]
+    assert sent["query"] == "Webinar Lab 2022"
+
+
+@pytest.mark.parametrize("status", [401, 429, 432, 500])
+def test_quota_or_server_error_is_unavailable_not_empty(monkeypatch, key, status):
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: answer(status, {}))
+    assert web_search.search_event("Webinar", "Lab") is None
+
+
+def test_no_results_is_empty_list(monkeypatch, key):
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: answer(200, {"results": []}))
+    assert web_search.search_event("Webinar", "Lab") == []
+
+
+def test_missing_key_is_unavailable(monkeypatch):
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    assert web_search.search_event("Webinar", "Lab") is None

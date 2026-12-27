@@ -27,7 +27,7 @@ def verifier(monkeypatch, tmp_path):
     torch.no_grad = contextlib.nullcontext
     monkeypatch.setitem(sys.modules, "torch", torch)
     monkeypatch.delitem(sys.modules, "model.ocr_verifier", raising=False)
-    monkeypatch.delenv("API_KEY", raising=False)
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     monkeypatch.chdir(tmp_path)
     import model.ocr_verifier as module
     yield module

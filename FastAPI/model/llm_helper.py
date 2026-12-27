@@ -5,6 +5,7 @@ import os
 import httpx
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+MAX_SNIPPET = 400  # menjaga prompt tetap di bawah batas token per menit Groq
 LABELS = {"yes": "Sesuai", "no": "Tidak sesuai", "unclear": "Belum jelas"}
 
 SYSTEM_PROMPT = (
@@ -64,7 +65,7 @@ def compare_results(event, results):
     payload = {
         "acara": event,
         "hasil": [
-            {"index": i, "judul": r.get("title"), "cuplikan": r.get("description")}
+            {"index": i, "judul": r.get("title"), "cuplikan": (r.get("description") or "")[:MAX_SNIPPET]}
             for i, r in enumerate(results)
         ],
     }

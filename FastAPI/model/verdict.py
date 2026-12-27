@@ -100,6 +100,9 @@ def check_date(ocr_text, event_date):
         return _check("date", "unclear", "date_not_given")
     found = find_dates(ocr_text)
     if not found:
+        # Sebagian sertifikat hanya memuat tahun, misalnya "INTERFEST 2024".
+        if re.search(rf"(?<!\d){event_date.year}(?!\d)", ocr_text or ""):
+            return _check("date", "pass", "date_year_only")
         return _check("date", "unclear", "date_not_read")
     if event_date in found:
         return _check("date", "pass", "date_match")

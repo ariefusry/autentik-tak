@@ -2,7 +2,6 @@ import os, cv2, torch
 from PIL import Image
 from datetime import datetime
 from rapidfuzz import fuzz
-from googleapiclient.discovery import build
 import numpy as np
 from pdf2image import convert_from_path
 
@@ -13,6 +12,7 @@ from model.ocr_loader import processor, model, reader, device
 from model.font_loader import predict_font
 from model.llm_helper import compare_results, notes_to_text
 from model.verdict import evaluate
+from model.web_search import search_event
 
 def load_image_any(path):
     ext = os.path.splitext(path)[1].lower()
@@ -253,63 +253,11 @@ def process_certificate(
     ])
 
 
-    # === 5. Google Search ===
-    from googleapiclient.discovery import build
-
-    API_KEY = os.getenv("API_KEY")
-    SEARCH_ENGINE_ID = os.getenv("SEARCH_ENGINE_ID")
-    
-    from googleapiclient.errors import HttpError
-    import time
-
-    # Simple in-memory cache
-    CACHE = {}
-
-    def google_search(nama_kegiatan, penyelenggara, num_results=5):
-        query = f"{nama_kegiatan} {penyelenggara}"
-
-        # Check cache dulu
-        if query in CACHE:
-            return CACHE[query]
-
-        service = build("customsearch", "v1", developerKey=API_KEY)
-
-        try:
-            res = service.cse().list(
-                q=query,
-                cx=SEARCH_ENGINE_ID,
-                num=num_results,
-                lr="lang_id"
-            ).execute()
-            
-            items = res.get("items", [])
-            results = []
-
-            for item in items:
-                results.append({
-                    "title": item.get("title"),
-                    "link": item.get("link"),
-                    "description": item.get("snippet", "-")
-                })
-
-            # Simpan ke cache
-            CACHE[query] = results
-            return results
-
-        except HttpError as e:
-            if e.resp.status == 429:
-                print("⚠️ Quota Google Custom Search habis. Tidak bisa melakukan request hari ini.")
-            else:
-                print(f"⚠️ Terjadi HttpError: {e}")
-            return None  # gagal, berbeda dari [] yang berarti tidak ada hasil
-
-
-    google_results = None
-    if API_KEY and SEARCH_ENGINE_ID:
-        google_results = google_search(nama_kegiatan, penyelenggara, num_results=5)
+    # === 5. Pencarian bukti acara ===
+    event_dt = dt_selesai or dt_mulai
+    google_results = search_event(nama_kegiatan, penyelenggara, event_dt.year if event_dt else None)
 
     # === 6. Putusan dari aturan ===
-    event_dt = dt_selesai or dt_mulai
     result = evaluate(
         final_output,
         nama,

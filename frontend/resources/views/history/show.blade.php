@@ -416,7 +416,7 @@ function scoreTextClass(score) {
       <div class="flex items-start gap-4 mb-6">
         <div class="p-3 bg-[#B62A2D] bg-opacity-10 dark:bg-opacity-20 rounded-lg"><svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></div>
         <div class="flex-1">
-          <h3 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">{{ __('results.googleSearch') }}</h3>
+          <h3 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">{{ __('results.webSearch') }}</h3>
           <p class="text-gray-600 dark:text-gray-400">{{ __('results.googleSearchDesc') }}</p>
         </div>
       </div>

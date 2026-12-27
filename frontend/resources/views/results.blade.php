@@ -183,7 +183,7 @@
                   <i data-lucide="search" class="w-6 h-6 text-[#B62A2D]"></i>
                 </div>
                 <div class="absolute left-full ml-3 px-3 py-1.5 bg-[#222223] dark:bg-[#FEFEFE] text-white dark:text-[#222223] text-sm font-medium rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                  {{ __('results.googleSearch') }}
+                  {{ __('results.webSearch') }}
                 </div>
               </button>
               
@@ -415,7 +415,7 @@
                     </div>
                     <div class="p-4 bg-gray-50 dark:bg-[#333334] rounded-xl text-center">
                         <p class="text-2xl font-bold text-blue-500">{{ $googleCount }}</p>
-                        <p class="text-sm text-gray-600 dark:text-gray-300">Google Results</p>
+                        <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('results.webSearch') }}</p>
                     </div>
                     <div class="p-4 bg-gray-50 dark:bg-[#333334] rounded-xl text-center">
                         <p class="text-2xl font-bold text-amber-500">{{ $ocrCount }}</p>
@@ -661,7 +661,7 @@
                         <i data-lucide="search" class="w-8 h-8 text-white"></i>
                     </div>
                     <div class="flex-1">
-                        <h3 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">Google Search Results</h3>
+                        <h3 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">{{ __('results.webSearch') }}</h3>
                         <p class="text-gray-600 dark:text-gray-400">{{ __('results.googleReferencesDesc') }}</p>
                     </div>
                     <span class="px-3 py-1 text-sm font-semibold rounded-full bg-[#B62A2D]/10 text-[#B62A2D]">{{ count($google_results) }} {{ __('results.resultsCount') }}</span>
@@ -955,7 +955,7 @@
     <div class="print-section">
       <div class="print-section-header">
         <span class="print-section-icon">🔍</span>
-        <h2>Google Search</h2>
+        <h2>{{ __('results.webSearch') }}</h2>
       </div>
       <div class="print-section-content">
         <p><strong>{{ __('print.resultsFound') }}:</strong> {{ count($google_results) }}</p>
