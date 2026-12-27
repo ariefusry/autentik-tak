@@ -18,7 +18,12 @@ class InternalCheckController extends Controller
     {
         $events = Event::orderBy('event_name')->get(['id', 'event_name', 'organizer', 'event_date', 'start_date']);
 
-        return view('internal.form', compact('events'));
+        $attendance = session('attendance');
+        $earlier = $attendance
+            ? (new Certificate(['certificate_type' => 'internal', 'event_id' => $attendance['event_id'], 'nim' => $attendance['nim']]))->earlierChecks(Auth::user())
+            : collect();
+
+        return view('internal.form', compact('events', 'earlier'));
     }
 
     public function store(Request $request)
@@ -38,7 +43,7 @@ class InternalCheckController extends Controller
         if (!$request->hasFile('berkas')) {
             return redirect()->route('internal.create')
                 ->withInput($request->only('event_id', 'nim'))
-                ->with('attendance', ['present' => $present, 'event' => $event->event_name, 'nim' => $nim]);
+                ->with('attendance', ['present' => $present, 'event_id' => $event->id, 'event' => $event->event_name, 'nim' => $nim]);
         }
 
         $certificate = new Certificate([

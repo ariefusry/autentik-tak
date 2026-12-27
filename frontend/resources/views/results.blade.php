@@ -247,6 +247,7 @@
                 </div>
                 
                 <div class="mt-8">
+                  @include('partials.earlier-checks', ['earlier' => $certificate->earlierChecks(auth()->user())])
                   @include('partials.checks')
                 </div>
               </div>

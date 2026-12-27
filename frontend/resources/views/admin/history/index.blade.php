@@ -150,6 +150,10 @@
                   </td>
                   <td class="px-4 py-4 text-gray-600 dark:text-gray-400">
                     {{ $certificate->created_at->format('d M Y, H:i') }}
+                    @php($same = $certificate->sameCertificate()->pluck('id'))
+                    @if ($certificate->verdict && $same->count() > 1)
+                      <span class="block mt-1 text-sm font-semibold text-yellow-800 dark:text-yellow-300">{{ __('admin.checkOf', ['number' => $same->filter(fn ($id) => $id <= $certificate->id)->count(), 'total' => $same->count()]) }}</span>
+                    @endif
                   </td>
                   <td class="px-3 py-4 text-center">
                     <a href="{{ route('admin.result.show', $certificate->id) }}" 

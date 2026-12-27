@@ -25,6 +25,7 @@
           <p class="mt-1 text-sm">{{ __('form.nim') }}: {{ $attendance['nim'] }}<br>{{ __('form.eventName') }}: {{ $attendance['event'] }}</p>
           <p class="mt-2 text-sm">{{ __($attendance['present'] ? 'internal.presentNote' : 'results.reason_attendance_not_found') }}</p>
         </div>
+        @include('partials.earlier-checks')
       @endif
 
       <form method="POST" action="{{ route('internal.store') }}" enctype="multipart/form-data" class="space-y-6" id="internalForm">
