@@ -124,6 +124,10 @@
                                   <i data-lucide="alert-triangle" style="width:14px;height:14px"></i>
                                   {{ $history->status_text }}
                               </span>
+                          @elseif($history->overall_status === 'failed')
+                              <span class="px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-full text-sm font-semibold">
+                                  {{ $history->status_text }}
+                              </span>
                           @else
                               <span class="px-3 py-1 bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400 rounded-full text-sm font-semibold">
                                   {{ $history->status_text }}

@@ -6,6 +6,7 @@ use App\Models\Certificate;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -13,7 +14,7 @@ use Throwable;
 
 class VerifyCertificateJob implements ShouldQueue
 {
-    use Dispatchable, Queueable;
+    use Dispatchable, InteractsWithQueue, Queueable;
 
     public $tries = 5;
     public $backoff = [30, 60, 120];
@@ -46,18 +47,24 @@ class VerifyCertificateJob implements ShouldQueue
         }
 
         $response = Http::timeout(300)
+            ->withHeaders(['X-Service-Token' => (string) config('services.fastapi.token')])
             ->asMultipart()
             ->attach('berkas', $fileContents, $filename)
             ->post($apiUrl . '/certificate/verify', [
                 'nama' => $certificate->nama,
                 'tahun_akademik' => $certificate->tahun_akademik,
                 'penyelenggara' => $certificate->penyelenggara,
-                'tanggal_mulai' => $certificate->tanggal_mulai,
-                'tanggal_selesai' => $certificate->tanggal_selesai,
+                'tanggal_mulai' => $certificate->tanggal_mulai ?? $certificate->tanggal_kegiatan,
+                'tanggal_selesai' => $certificate->tanggal_selesai ?? $certificate->tanggal_kegiatan,
                 'nama_kegiatan' => $certificate->nama_kegiatan,
                 'nama_kegiatan_inggris' => $certificate->nama_kegiatan_inggris,
-                'lang' => $certificate->language ?? 'id',
             ]);
+
+        // The file itself is the problem, so trying again cannot help
+        if (in_array($response->status(), [413, 415, 422], true)) {
+            $this->fail(new \RuntimeException('FastAPI rejected the certificate: ' . $response->status()));
+            return;
+        }
 
         if (!$response->ok()) {
             throw new \RuntimeException(
@@ -99,6 +106,8 @@ class VerifyCertificateJob implements ShouldQueue
 
     public function failed(Throwable $e)
     {
+        Certificate::whereKey($this->certificateId)->update(['failed_at' => now()]);
+
         Log::error('VerifyCertificateJob permanently failed', [
             'certificate_id' => $this->certificateId,
             'error' => $e->getMessage(),

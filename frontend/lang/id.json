@@ -128,6 +128,8 @@
     "results.notVerified": "Tidak Terverifikasi",
     "results.suspicious": "Mencurigakan",
     "results.pending": "Dalam Proses Verifikasi",
+    "results.failed": "Gagal diproses",
+    "results.failedDesc": "Sertifikat gagal diproses. Pastikan file bisa dibuka, lalu ajukan lagi.",
     "results.pendingDesc": "Sertifikat sedang diverifikasi, mohon tunggu beberapa saat",
     "results.status": "Status Keseluruhan",
     "results.confidenceLevel": "Tingkat Kepercayaan",

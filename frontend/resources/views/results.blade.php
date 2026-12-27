@@ -30,6 +30,7 @@
       'verified' => ['text-green-500', 'bg-green-500', 'check-circle'],
       'not_verified' => ['text-red-500', 'bg-red-500', 'x-circle'],
       'pending' => ['text-blue-500', 'bg-blue-500', 'loader'],
+      'failed' => ['text-gray-500', 'bg-gray-500', 'alert-circle'],
       default => ['text-yellow-500', 'bg-yellow-500', 'alert-triangle'],
     };
     $final_score = max(0, $final_score);
@@ -435,7 +436,7 @@
                       <span class="flex-shrink-0 text-sm font-semibold {{ ['pass' => 'text-green-700 dark:text-green-400', 'fail' => 'text-red-700 dark:text-red-400'][$check['status']] ?? 'text-yellow-700 dark:text-yellow-400' }}">{{ __('results.checkStatus_' . $check['status']) }}</span>
                     </div>
                   @empty
-                    <p class="text-sm text-gray-600 dark:text-gray-300">{{ $status === 'pending' ? __('results.pendingDesc') : __('results.checksMissing') }}</p>
+                    <p class="text-sm text-gray-600 dark:text-gray-300">{{ ['pending' => __('results.pendingDesc'), 'failed' => __('results.failedDesc')][$status] ?? __('results.checksMissing') }}</p>
                   @endforelse
                 </div>
               </div>

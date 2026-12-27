@@ -128,6 +128,8 @@
     "results.notVerified": "Not Verified",
     "results.suspicious": "Suspicious",
     "results.pending": "Verification In Progress",
+    "results.failed": "Processing failed",
+    "results.failedDesc": "The certificate could not be processed. Make sure the file opens, then submit it again.",
     "results.pendingDesc": "Certificate is being verified, please wait a moment",
     "results.status": "Overall Status",
     "results.confidenceLevel": "Confidence Level",
