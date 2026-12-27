@@ -27,6 +27,7 @@ class Certificate extends Model
         'berkas',
         'is_verified',
         'verdict',
+        'failed_at',
         'final_score',
     ];
 
@@ -125,6 +126,10 @@ class Certificate extends Model
             return $this->internal_verified ? 'verified' : 'not_verified';
         }
 
+        if ($this->failed_at) {
+            return 'failed';
+        }
+
         // For external certificates: check if still processing (final_score is -1)
         if ($this->final_score < 0) {
             return 'pending';
@@ -147,6 +152,10 @@ class Certificate extends Model
 
         if ($status === 'pending') {
             return __('results.pending');
+        }
+
+        if ($status === 'failed') {
+            return __('results.failed');
         }
 
         if ($this->certificate_type === 'internal') {

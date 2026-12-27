@@ -1,41 +1,18 @@
-import os, cv2, torch
+import cv2, torch
 from PIL import Image
 from datetime import datetime
 from rapidfuzz import fuzz
 import numpy as np
-from pdf2image import convert_from_path
 
 
 
 # Import global model loader
 from model.ocr_loader import processor, model, reader, device
 from model.font_loader import predict_font
+from model.image_loader import load_image
 from model.llm_helper import compare_results, notes_to_text
 from model.verdict import evaluate
 from model.web_search import search_event
-
-def load_image_any(path):
-    ext = os.path.splitext(path)[1].lower()
-
-    # === PDF ===
-    if ext == ".pdf":
-        pages = convert_from_path(path, dpi=300)
-        if not pages:
-            raise ValueError("PDF has no pages")
-
-        # Ambil halaman pertama
-        img_pil = pages[0].convert("RGB")
-        return np.array(img_pil)
-
-    # === IMAGE ===
-    with open(path, "rb") as f:
-        file_bytes = np.frombuffer(f.read(), np.uint8)
-
-    img = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
-    if img is None:
-        raise ValueError("Failed to load image")
-
-    return img
 
 def process_certificate(
     nama,
@@ -45,10 +22,7 @@ def process_certificate(
     tanggal_selesai,
     nama_kegiatan,
     nama_kegiatan_inggris,
-    berkas,
-    image_path
-    # === TEMP FOLDER UNTUK FONT CLASSIFIER ===
-
+    file_data
 ):
 
     # === 0. Parsing tanggal ===
@@ -80,23 +54,11 @@ def process_certificate(
     date_variations_mulai = generate_date_variations(dt_mulai)
     date_variations_selesai = generate_date_variations(dt_selesai)
 
-    if not os.path.exists(image_path):
-        raise ValueError(f"File not found: {image_path}")
-
-    # Aman untuk file besar → tidak OOM saat load
-    img = load_image_any(image_path)
-
-    h, w = img.shape[:2]
-
-    MAX_SIZE = 3200
-
-    # Resize aman sebelum EasyOCR
-    if max(h, w) > MAX_SIZE:
-        scale = MAX_SIZE / max(h, w)
-        img = cv2.resize(img, (int(w*scale), int(h*scale)), interpolation=cv2.INTER_AREA)
+    # RGB untuk semua jenis file
+    img = load_image(file_data)
 
     # Convert ke grayscale
-    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
 
     # Kurangi noise
     gray = cv2.bilateralFilter(gray, 11, 17, 17)
@@ -109,12 +71,8 @@ def process_certificate(
         31, 10
     )
 
-    # Simpan hasil preprocessing
-    cleaned_path = "cleaned_certificate.jpg"
-    cv2.imwrite(cleaned_path, thresh)
-
     # === 3. OCR EasyOCR (global reader) ===
-    results = reader.readtext(cleaned_path)
+    results = reader.readtext(thresh)
     
     # === 4. OCR TroCR (FILTERED) ===
     final_texts = []
@@ -147,8 +105,8 @@ def process_certificate(
         if prob < 0.01:
             continue
         # === Crop bbox (dipakai untuk OCR & Font) ===
-        x_min = int(min(p[0] for p in bbox))
-        y_min = int(min(p[1] for p in bbox))
+        x_min = max(0, int(min(p[0] for p in bbox)))
+        y_min = max(0, int(min(p[1] for p in bbox)))
         x_max = int(max(p[0] for p in bbox))
         y_max = int(max(p[1] for p in bbox))
 
@@ -204,7 +162,7 @@ def process_certificate(
                 "easyocr": text_easy,
                 "trocr": text_easy,
                 "confidence": prob,
-                "accuracy": 100,
+                "accuracy": None,  # TrOCR tidak dijalankan, jadi tidak ada pembanding
                 "font": font_pred
             })
             continue
@@ -215,7 +173,7 @@ def process_certificate(
                 "easyocr": text_easy,
                 "trocr": text_easy,
                 "confidence": prob,
-                "accuracy": 100,
+                "accuracy": None,  # TrOCR tidak dijalankan, jadi tidak ada pembanding
                 "font": font_pred
             })
             continue

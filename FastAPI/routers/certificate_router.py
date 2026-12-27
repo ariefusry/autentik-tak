@@ -1,41 +1,61 @@
-from fastapi import APIRouter, UploadFile, Form, File
-from datetime import date
-import shutil, os
+import hmac
+import os
+import threading
+
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+
+from model.image_loader import UnsupportedFile
 from model.ocr_verifier import process_certificate
 
-router = APIRouter(prefix="/certificate", tags=["Certificate Verification"])
+MAX_FILE_BYTES = int(os.getenv("MAX_FILE_MB", "5")) * 1024 * 1024
+
+# Model dipakai bersama, jadi OCR dijalankan satu per satu.
+ocr_lock = threading.Lock()
+
+
+def require_token(x_service_token: str = Header("")):
+    """Hanya Laravel yang boleh memanggil layanan ini."""
+    expected = os.getenv("SERVICE_TOKEN", "")
+    if not expected:
+        raise HTTPException(503, "SERVICE_TOKEN belum diatur")
+    if not hmac.compare_digest(x_service_token.encode(), expected.encode()):
+        raise HTTPException(401, "Token tidak sah")
+
+
+def read_upload(berkas: UploadFile = File(...)):
+    data = berkas.file.read(MAX_FILE_BYTES + 1)
+    if len(data) > MAX_FILE_BYTES:
+        raise HTTPException(413, "File terlalu besar")
+    return data
+
+
+router = APIRouter(
+    prefix="/certificate", tags=["Certificate Verification"], dependencies=[Depends(require_token)]
+)
 
 
 @router.post("/verify")
-async def verify_certificate(
+def verify_certificate(
     nama: str = Form(...),
     tahun_akademik: str = Form(None),
     penyelenggara: str = Form(...),
-    tanggal_mulai: str = Form(...), 
-    tanggal_selesai: str = Form(...),
+    tanggal_mulai: str = Form(None),
+    tanggal_selesai: str = Form(None),
     nama_kegiatan: str = Form(...),
     nama_kegiatan_inggris: str = Form(None),
-    file: UploadFile = File(..., alias="berkas")
+    data: bytes = Depends(read_upload),
 ):
-
-    # simpan file sementara
-    temp_path = f"temp_{file.filename}"
-    with open(temp_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-
-    berkas = file.filename
-
-    result = process_certificate(
-        nama,
-        tahun_akademik,
-        penyelenggara,
-        tanggal_mulai,
-        tanggal_selesai,
-        nama_kegiatan,
-        nama_kegiatan_inggris,
-        berkas,
-        temp_path
-    )
-
-    os.remove(temp_path)
-    return result
+    try:
+        with ocr_lock:
+            return process_certificate(
+                nama,
+                tahun_akademik,
+                penyelenggara,
+                tanggal_mulai,
+                tanggal_selesai,
+                nama_kegiatan,
+                nama_kegiatan_inggris,
+                data,
+            )
+    except UnsupportedFile as error:
+        raise HTTPException(415, str(error)) from error

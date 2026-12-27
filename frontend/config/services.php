@@ -37,6 +37,7 @@ return [
 
     'fastapi' => [
         'url' => env('FASTAPI_URL'),
+        'token' => env('FASTAPI_TOKEN'),
     ],
 
 ];

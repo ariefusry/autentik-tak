@@ -12,7 +12,7 @@ joblib
 rapidfuzz
 
 
-pdf2image
+pypdfium2
 
 httpx
 

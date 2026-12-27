@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\URL; // 1. Tambahkan import ini
 
 class AppServiceProvider extends ServiceProvider
@@ -24,5 +28,11 @@ class AppServiceProvider extends ServiceProvider
         if (config('app.env') === 'production') {
             URL::forceScheme('https');
         }
+
+        // Per account first: a whole campus can share one IP address
+        RateLimiter::for('login', fn (Request $request) => [
+            Limit::perMinute(5)->by(Str::lower((string) $request->input('email')) . '|' . $request->ip()),
+            Limit::perMinute(60)->by($request->ip()),
+        ]);
     }
 }

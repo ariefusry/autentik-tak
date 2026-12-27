@@ -1,0 +1,51 @@
+"""Membaca file unggahan menjadi gambar RGB, dengan batas ukuran."""
+import io
+
+import numpy as np
+import pypdfium2 as pdfium
+from PIL import Image, ImageOps
+
+MAX_SIDE = 3200
+MAX_PIXELS = 50_000_000
+PDF_DPI = 300
+
+
+class UnsupportedFile(ValueError):
+    """File bukan PDF, JPG, atau PNG yang bisa dibaca."""
+
+
+def _load_pdf(data):
+    try:
+        document = pdfium.PdfDocument(data)
+        try:
+            page = document[0]
+            # Skala dihitung dari ukuran halaman supaya halaman raksasa tidak memenuhi memori.
+            scale = min(PDF_DPI / 72, MAX_SIDE / max(page.get_size()))
+            return page.render(scale=scale).to_pil().convert("RGB")
+        finally:
+            document.close()
+    except (pdfium.PdfiumError, IndexError, ZeroDivisionError) as error:
+        raise UnsupportedFile("PDF tidak bisa dibaca") from error
+
+
+def _load_picture(data):
+    try:
+        picture = Image.open(io.BytesIO(data), formats=("JPEG", "PNG"))
+        if picture.width * picture.height > MAX_PIXELS:
+            raise UnsupportedFile("Resolusi gambar terlalu besar")
+        picture = ImageOps.exif_transpose(picture)
+        if picture.mode in ("RGBA", "LA", "P"):
+            picture = picture.convert("RGBA")
+            background = Image.new("RGBA", picture.size, "white")
+            picture = Image.alpha_composite(background, picture)
+        return picture.convert("RGB")
+    except (OSError, SyntaxError, Image.DecompressionBombError) as error:
+        raise UnsupportedFile("Gambar tidak bisa dibaca") from error
+
+
+def load_image(data):
+    """Halaman pertama PDF, atau gambar JPG/PNG, sebagai array RGB."""
+    # Jenis file dibaca dari isinya, bukan dari nama yang dikirim pengguna.
+    picture = _load_pdf(data) if data[:1024].lstrip().startswith(b"%PDF") else _load_picture(data)
+    picture.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
+    return np.array(picture)

@@ -125,6 +125,7 @@ class CertificateController extends Controller
             'nama' => $request->nama,
             'tahun_akademik' => $request->tahun_akademik,
             'penyelenggara' => $request->penyelenggara,
+            'tanggal_kegiatan' => $request->tanggal_kegiatan,
             'tanggal_mulai' => $request->tanggal_mulai,
             'tanggal_selesai' => $request->tanggal_selesai,
             'nama_kegiatan' => $request->nama_kegiatan,
@@ -372,7 +373,7 @@ class CertificateController extends Controller
         // Get certificates that belong to the authenticated user
         $certificates = Certificate::whereIn('id', $ids)
             ->where('user_id', Auth::id())
-            ->get(['id', 'final_score', 'verdict', 'certificate_type', 'internal_verified']);
+            ->get(['id', 'final_score', 'verdict', 'failed_at', 'certificate_type', 'internal_verified']);
 
         $statuses = [];
         foreach ($certificates as $cert) {

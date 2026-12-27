@@ -1,47 +1,59 @@
-"""Alur process_certificate dengan model berat diganti tiruan."""
-import contextlib
-import sys
-import types
+import io
 
-import cv2
-import numpy as np
 import pytest
+from PIL import Image
 
-TEXT = "Budi Santoso Webinar Keamanan Data Pribadi Laboratorium Contoh 23 Oktober 2022"
+HEADERS = {"X-Service-Token": "rahasia"}
+FORM = {"nama": "Budi Santoso", "penyelenggara": "Laboratorium Contoh", "nama_kegiatan": "Webinar Keamanan Data Pribadi"}
+
+
+def png():
+    buffer = io.BytesIO()
+    Image.new("RGB", (80, 40), "white").save(buffer, "PNG")
+    return buffer.getvalue()
 
 
 @pytest.fixture
-def verifier(monkeypatch, tmp_path):
-    loader = types.ModuleType("model.ocr_loader")
-    pixels = types.SimpleNamespace(pixel_values=types.SimpleNamespace(to=lambda device: None))
-    loader.processor = lambda images, return_tensors: pixels
-    loader.processor.batch_decode = lambda ids, skip_special_tokens: [TEXT]
-    loader.model = types.SimpleNamespace(generate=lambda values: None)
-    loader.device = "cpu"
-    loader.reader = types.SimpleNamespace(readtext=lambda path: [([[0, 0], [50, 0], [50, 20], [0, 20]], TEXT, 0.99)])
-    font = types.ModuleType("model.font_loader")
-    font.predict_font = lambda image: None
-    monkeypatch.setitem(sys.modules, "model.ocr_loader", loader)
-    monkeypatch.setitem(sys.modules, "model.font_loader", font)
-    torch = types.ModuleType("torch")
-    torch.no_grad = contextlib.nullcontext
-    monkeypatch.setitem(sys.modules, "torch", torch)
-    monkeypatch.delitem(sys.modules, "model.ocr_verifier", raising=False)
-    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+def client(fake_models, monkeypatch, tmp_path):
+    monkeypatch.setenv("SERVICE_TOKEN", "rahasia")
     monkeypatch.chdir(tmp_path)
-    import model.ocr_verifier as module
-    yield module
-    sys.modules.pop("model.ocr_verifier", None)
+    from fastapi.testclient import TestClient
+
+    import main
+
+    return TestClient(main.app)
 
 
-def test_no_search_gives_reasons_and_no_score(verifier, tmp_path):
-    path = tmp_path / "a.png"
-    cv2.imwrite(str(path), np.full((40, 80, 3), 255, np.uint8))
-    result = verifier.process_certificate(
-        "Budi Santoso", None, "Laboratorium Contoh", "2022-10-23", "2022-10-23",
-        "Webinar Keamanan Data Pribadi", None, "a.png", str(path),
-    )
+def send(client, data=None, name="../../a.png", headers=HEADERS, **form):
+    return client.post("/certificate/verify", data={**FORM, **form}, files={"berkas": (name, data or png())}, headers=headers)
+
+
+def test_no_search_gives_reasons_and_no_score(client):
+    result = send(client, tanggal_mulai="2022-10-23", tanggal_selesai="2022-10-23").json()
     assert result["verdict"] == "tidak_pasti"
     assert "final_score" not in result
     assert result["match_scores"] == {"name": 100.0, "organizer": 100.0, "end_date": 100.0, "event_name": 100.0}
     assert {c["key"]: c["code"] for c in result["checks"]}["event_evidence"] == "search_unavailable"
+
+
+def test_missing_dates_are_unclear_instead_of_an_error(client):
+    response = send(client)
+    assert response.status_code == 200
+    assert {c["key"]: c["code"] for c in response.json()["checks"]}["date"] == "date_not_given"
+
+
+@pytest.mark.parametrize("headers", [{}, {"X-Service-Token": "salah"}])
+def test_calls_without_the_token_are_refused(client, headers):
+    assert send(client, headers=headers).status_code == 401
+
+
+def test_service_stays_closed_when_token_is_not_configured(client, monkeypatch):
+    monkeypatch.delenv("SERVICE_TOKEN")
+    assert send(client).status_code == 503
+
+
+def test_bad_files_are_refused_and_nothing_is_left_on_disk(client, tmp_path):
+    assert send(client, data=b"bukan gambar").status_code == 415
+    assert send(client, data=b"x" * (5 * 1024 * 1024 + 1)).status_code == 413
+    assert send(client).status_code == 200
+    assert list(tmp_path.iterdir()) == []

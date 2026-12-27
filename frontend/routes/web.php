@@ -40,9 +40,8 @@ Route::middleware(['auth', 'user'])->group(function () {
 
 // Route::post('/certificate/store', [CertificateController::class, 'store'])->name('certificate.store');
 Route::get('certificate/result/{id}', [CertificateController::class, 'showResult'])
+    ->middleware('auth')
     ->name('result.show');
-
-Route::get('certificate/api/result/{id}', [CertificateController::class, 'apiResult']);
 
 // Get certificate file URL for viewing (authenticated users can only view their own)
 Route::middleware(['auth'])->group(function () {
@@ -50,11 +49,6 @@ Route::middleware(['auth'])->group(function () {
         ->name('certificate.file-url');
     Route::get('certificate/{id}/file', [CertificateController::class, 'getCertificateFileProxy'])
         ->name('certificate.file-proxy');
-});
-
-Route::prefix('api')->group(function () {
-    Route::get('/results', [CertificateController::class, 'apiAllResults']);
-    Route::get('/results/{id}', [CertificateController::class, 'apiResult']);
 });
 
 // Register
@@ -69,6 +63,7 @@ Route::get('/login', [AuthController::class, 'showLogin'])
     ->name('login');
 
 Route::post('/login', [AuthController::class, 'login'])
+    ->middleware('throttle:login')
     ->name('login.store');
 
 // Logout

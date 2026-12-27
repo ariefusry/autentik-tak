@@ -5,7 +5,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     ca-certificates \
     curl \
-    poppler-utils \
     libglib2.0-0 \
     libsm6 \
     libxext6 \
