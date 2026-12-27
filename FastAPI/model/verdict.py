@@ -4,6 +4,7 @@ import re
 from datetime import date
 
 from rapidfuzz import fuzz, process
+from rapidfuzz.distance import Levenshtein
 
 ASLI = "asli"
 PALSU = "palsu"
@@ -137,6 +138,24 @@ REQUIRED_EXTERNAL = ("name", "event_name", "organizer", "date", "event_evidence"
 REQUIRED_INTERNAL = ("name", "event_name", "date")
 
 
+def check_nim(texts, nim):
+    """NIM yang tertulis di sertifikat. Banyak sertifikat tidak memuatnya, jadi boleh tidak ada."""
+    nim = (nim or "").strip()
+    if not nim.isdigit():
+        return _check("nim", "skipped", "nim_not_found")
+    # Nomor dosen bisa sama panjang dengan NIM.
+    text = re.sub(r"\b(?:NIP|NIDN|NIK)\b[\W_]*[\d ]+", " ", " ".join(texts), flags=re.IGNORECASE)
+    found = {number for number in re.findall(r"(?<!\d)\d+(?!\d)", text) if len(number) == len(nim)}
+    if nim in found:
+        return _check("nim", "pass", "nim_match")
+    if not found:
+        return _check("nim", "skipped", "nim_not_found")
+    # Beda satu angka bisa salah baca OCR, bisa juga NIM orang lain.
+    if min(Levenshtein.distance(nim, number) for number in found) == 1:
+        return _check("nim", "unclear", "nim_almost")
+    return _check("nim", "fail", "nim_mismatch")
+
+
 def decide(checks, required=REQUIRED_EXTERNAL):
     """Data yang tidak cocok bisa sekadar salah ketik, jadi bukan bukti pemalsuan.
 
@@ -145,7 +164,9 @@ def decide(checks, required=REQUIRED_EXTERNAL):
     status = {c["key"]: c["status"] for c in checks}
     if status.get("tamper") == "fail":
         return PALSU
-    if status.get("tamper") != "unclear" and all(status.get(key) == "pass" for key in required):
+    if status.get("tamper") == "unclear" or status.get("nim") in ("fail", "unclear"):
+        return TIDAK_PASTI
+    if all(status.get(key) == "pass" for key in required):
         return ASLI
     return TIDAK_PASTI
 
@@ -165,7 +186,7 @@ def evaluate(ocr_text, nama, nama_kegiatan, nama_kegiatan_inggris, penyelenggara
     return {"verdict": decide(checks), "checks": checks, "supporting_results": supporting}
 
 
-def evaluate_internal(ocr_text, nama, event_names, penyelenggara, event_dates, tamper=None):
+def evaluate_internal(ocr_text, nama, event_names, penyelenggara, event_dates, tamper=None, nim=None):
     """Kehadiran sudah dicek Laravel, jadi daftar hadir menggantikan bukti dari web.
 
     Penyelenggara hanya ditampilkan: di sertifikat sering ditulis sebagai singkatan.
@@ -182,4 +203,6 @@ def evaluate_internal(ocr_text, nama, event_names, penyelenggara, event_dates, t
         day,
         tamper or _check("tamper", "skipped", "tamper_not_checked"),
     ]
+    if nim:
+        checks.insert(1, nim)
     return {"verdict": decide(checks, REQUIRED_INTERNAL), "checks": checks}

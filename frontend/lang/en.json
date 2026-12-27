@@ -402,5 +402,10 @@
     "internal.reading": "Reading the certificate",
     "internal.readingHint": "This usually takes under a minute. The result appears here on its own.",
     "internal.elapsed": "Running for",
-    "internal.slow": "This is taking longer than usual. Other checks may be waiting in line."
+    "internal.slow": "This is taking longer than usual. Other checks may be waiting in line.",
+    "results.check_nim": "NIM on the certificate",
+    "results.reason_nim_match": "The NIM on the certificate is the one entered.",
+    "results.reason_nim_not_found": "No NIM was read on the certificate. Not every certificate has one.",
+    "results.reason_nim_almost": "The NIM on the certificate differs by one digit. It may be a reading error or someone else's NIM.",
+    "results.reason_nim_mismatch": "The NIM on the certificate is not the one entered."
 }

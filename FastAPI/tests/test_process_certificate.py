@@ -66,3 +66,11 @@ def test_internal_endpoint(client):
     )
     assert response.json()["verdict"] == "asli"
     assert client.post("/certificate/verify-internal", data=FORM, files={"berkas": ("a.png", png())}).status_code == 401
+
+
+def test_internal_endpoint_checks_the_nim(client):
+    response = client.post(
+        "/certificate/verify-internal",
+        data={**FORM, "tanggal_mulai": "2022-10-23", "nim": "1301000001"}, files={"berkas": ("a.png", png())}, headers=HEADERS,
+    )
+    assert {c["key"]: c["code"] for c in response.json()["checks"]}["nim"] == "nim_not_found"

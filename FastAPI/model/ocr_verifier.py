@@ -12,7 +12,7 @@ from model.font_loader import predict_font
 from model.image_loader import load_image
 from model.llm_helper import compare_results, notes_to_text
 from model.tamper import check_tamper, draw_preview
-from model.verdict import evaluate, evaluate_internal
+from model.verdict import check_nim, evaluate, evaluate_internal
 from model.web_search import search_event
 
 # Sisi terpanjang saat mencari letak teks. EasyOCR saja memuncak di 5,5 GB pada 2560 (bawaan), 4 GB pada 1920
@@ -284,7 +284,8 @@ def process_internal_certificate(
     tanggal_selesai,
     nama_kegiatan,
     nama_kegiatan_inggris,
-    file_data
+    file_data,
+    nim=None,
 ):
     """Sertifikat internal: dicocokkan dengan data kegiatan Telkom, tanpa pencarian web."""
     start, end = parse_date(tanggal_mulai), parse_date(tanggal_selesai)
@@ -301,6 +302,8 @@ def process_internal_certificate(
         penyelenggara,
         [dt.date() for dt in (start, end) if dt],
         tamper,
+        # Kedua hasil OCR dipakai, karena TrOCR kadang mengubah angka yang sudah benar
+        check_nim([final_output] + [item["easyocr"] for item in final_texts], nim) if nim else None,
     )
     return {
         "verdict": result["verdict"],
