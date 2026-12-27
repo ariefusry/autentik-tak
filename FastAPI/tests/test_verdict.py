@@ -88,3 +88,9 @@ def test_impossible_date_is_ignored():
 def test_failed_search_differs_from_no_results():
     assert check_event_evidence(None, [EVENT], ORGANIZER, DAY)[0]["code"] == "search_unavailable"
     assert check_event_evidence([], [EVENT], ORGANIZER, DAY)[0]["code"] == "search_empty"
+
+
+def test_year_only_certificate_matches_on_year():
+    assert check_date("Peserta LOMBA2022 No. 117/XII/2022", DAY)["code"] == "date_year_only"
+    assert check_date("Peserta LOMBA 2021", DAY)["status"] == "unclear"
+    assert check_date("22 Oktober 2022", DAY)["status"] == "fail"

@@ -54,3 +54,16 @@ def test_no_key_or_network_failure_returns_none(monkeypatch):
 
     monkeypatch.setattr(httpx, "post", fail)
     assert llm_helper.compare_results(EVENT, RESULTS) is None
+
+
+def test_long_snippets_are_cut(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    sent = {}
+
+    def post(url, headers, json, timeout):
+        sent.update(json)
+        return reply('{"results": [{"index": 0, "same_event": "no", "reason": "x"}]}')
+
+    monkeypatch.setattr(httpx, "post", post)
+    llm_helper.compare_results(EVENT, [{"title": "A", "description": "z" * 5000}])
+    assert sent["messages"][1]["content"].count("z") == llm_helper.MAX_SNIPPET
