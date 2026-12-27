@@ -60,8 +60,14 @@ return [
             'report' => false,
         ],
     
-        // ⬇️ TAMBAHKAN INI
-        'r2' => [
+        // Certificates. Without an R2 bucket they stay on this computer.
+        'r2' => !env('R2_BUCKET') ? [
+            'driver' => 'local',
+            'root' => storage_path('app/private/r2'),
+            'url' => env('APP_URL') . '/berkas',
+            'serve' => true,
+            'throw' => true,
+        ] : [
             'driver' => 's3',
             'key' => env('R2_ACCESS_KEY_ID'),
             'secret' => env('R2_SECRET_ACCESS_KEY'),
