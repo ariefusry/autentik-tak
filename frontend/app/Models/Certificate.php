@@ -4,14 +4,17 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Support\Facades\Storage;
 
 class Certificate extends Model
 {
-    use HasFactory;
+    use HasFactory, Prunable;
 
     protected $fillable = [
         'user_id',
+        'event_id',
+        'public_token',
         'certificate_type',
         'nim',
         'internal_verified',
@@ -36,6 +39,32 @@ class Certificate extends Model
         'internal_verified' => 'boolean',
         'final_score' => 'float',
     ];
+
+    public function event()
+    {
+        return $this->belongsTo(Event::class);
+    }
+
+    /**
+     * Guest checks are only kept for a day.
+     */
+    public function prunable()
+    {
+        return static::whereNull('user_id')->whereNotNull('public_token')->where('created_at', '<', now()->subDay());
+    }
+
+    protected function pruning(): void
+    {
+        $this->deleteFile();
+    }
+
+    public function deleteFile(): void
+    {
+        if ($this->berkas) {
+            Storage::disk('r2')->delete($this->berkas);
+            $this->forceFill(['berkas' => null])->save();
+        }
+    }
 
     public function user()
     {
@@ -117,25 +146,16 @@ class Certificate extends Model
     
     public function getOverallStatusAttribute(): string
     {
-        // For internal certificates: use internal_verified
-        if ($this->certificate_type === 'internal') {
-            // Check if still processing (internal_verified is null)
-            if (is_null($this->internal_verified)) {
-                return 'pending';
-            }
-            return $this->internal_verified ? 'verified' : 'not_verified';
-        }
-
         if ($this->failed_at) {
             return 'failed';
         }
 
-        // For external certificates: check if still processing (final_score is -1)
+        // Still processing (final_score is -1)
         if ($this->final_score < 0) {
             return 'pending';
         }
 
-        // Older rows have no verdict: their score alone never proved the event
+        // Older rows have no verdict: a score or a typed NIM never proved anything
         return match ($this->verdict) {
             'asli' => 'verified',
             'palsu' => 'not_verified',
@@ -156,10 +176,6 @@ class Certificate extends Model
 
         if ($status === 'failed') {
             return __('results.failed');
-        }
-
-        if ($this->certificate_type === 'internal') {
-            return $status === 'verified' ? __('results.internalVerified') : __('results.internalNotVerified');
         }
 
         return match ($status) {

@@ -371,5 +371,18 @@
     "results.reason_evidence_not_found": "Tidak ada hasil pencarian yang memuat nama kegiatan, penyelenggara, dan tahunnya sekaligus.",
     "results.reason_search_empty": "Pencarian tidak menemukan halaman tentang kegiatan ini.",
     "results.reason_search_unavailable": "Pencarian sedang tidak tersedia.",
-    "results.reason_tamper_not_checked": "Pemeriksaan timpaan belum tersedia."
+    "results.reason_tamper_not_checked": "Pemeriksaan timpaan belum tersedia.",
+    "internal.title": "Cek sertifikat internal",
+    "internal.subtitle": "Cocokkan sertifikat kegiatan Telkom dengan daftar hadirnya. Tidak perlu login.",
+    "internal.file": "Berkas sertifikat",
+    "internal.fileHint": "JPG, PNG, atau PDF, paling besar 5 MB.",
+    "internal.submit": "Cek sertifikat",
+    "internal.guestPrivacy": "Tanpa login, berkas dihapus setelah dicek dan hasilnya disimpan satu hari.",
+    "internal.resultTitle": "Hasil cek sertifikat internal",
+    "internal.ownerNote": "Sertifikat cocok dengan daftar hadir. Hasil ini tidak membuktikan bahwa pengunggah adalah pemilik sertifikat.",
+    "internal.again": "Cek sertifikat lain",
+    "results.check_attendance": "Daftar hadir",
+    "results.reason_attendance_found": "NIM tercatat hadir di kegiatan ini.",
+    "results.reason_attendance_not_found": "NIM tidak tercatat hadir di kegiatan ini. Periksa lagi NIM dan kegiatannya.",
+    "form.internalElsewhere": "Sertifikat dari kegiatan Telkom?"
 }

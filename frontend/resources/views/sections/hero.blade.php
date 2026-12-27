@@ -24,6 +24,9 @@
           <i data-lucide="arrow-right" class="transition-transform group-hover:translate-x-1" style="width:20px;height:20px"></i>
         </a>
         @endauth
+        <a href="{{ route('internal.create') }}" class="hero-btn px-8 py-4 bg-white/60 dark:bg-[#222223]/60 backdrop-blur-sm hover:bg-white/80 dark:hover:bg-[#222223]/80 border-2 border-[#222223]/20 dark:border-[#FEFEFE]/20 hover:border-[#222223] dark:hover:border-[#FEFEFE] text-[#222223] dark:text-[#FEFEFE] rounded-lg font-semibold text-lg transform hover:scale-105 transition-all duration-300">
+          {{ __('internal.title') }}
+        </a>
         <a id="hero-btn-2" href="/#process-section" data-scroll-process class="hero-btn px-8 py-4 bg-white/60 dark:bg-[#222223]/60 backdrop-blur-sm hover:bg-white/80 dark:hover:bg-[#222223]/80 border-2 border-[#222223]/20 dark:border-[#FEFEFE]/20 hover:border-[#222223] dark:hover:border-[#FEFEFE] text-[#222223] dark:text-[#FEFEFE] rounded-lg font-semibold text-lg transform hover:scale-105 transition-all duration-300">
           {{ __('hero.ctaSecondary') }}
         </a>

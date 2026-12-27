@@ -3,38 +3,17 @@
   // 1. PHP LOGIC
   // ==========================================
   
-  // Determine if this is internal or external certificate
-  $isInternal = ($certificate_type ?? 'external') === 'internal';
-  
-  // For Internal: Use internal_verified status
-  // For External: Use the stored verdict
-  if ($isInternal) {
-    if ($internal_verified ?? false) {
-      $status = 'verified';
-      $statusLabel = __('results.internalVerified');
-      $statusColor = 'text-green-500';
-      $statusBg = 'bg-green-500';
-      $statusIcon = 'check-circle';
-    } else {
-      $status = 'notVerified';
-      $statusLabel = __('results.internalNotVerified');
-      $statusColor = 'text-red-500';
-      $statusBg = 'bg-red-500';
-      $statusIcon = 'x-circle';
-    }
-  } else {
-    // External: the verdict decides, never the score
-    $status = $certificate->overall_status;
-    $statusLabel = $certificate->status_text;
-    [$statusColor, $statusBg, $statusIcon] = match ($status) {
-      'verified' => ['text-green-500', 'bg-green-500', 'check-circle'],
-      'not_verified' => ['text-red-500', 'bg-red-500', 'x-circle'],
-      'pending' => ['text-blue-500', 'bg-blue-500', 'loader'],
-      'failed' => ['text-gray-500', 'bg-gray-500', 'alert-circle'],
-      default => ['text-yellow-500', 'bg-yellow-500', 'alert-triangle'],
-    };
-    $final_score = max(0, $final_score);
-  }
+  // The verdict decides the status, never the score
+  $status = $certificate->overall_status;
+  $statusLabel = $certificate->status_text;
+  [$statusColor, $statusBg, $statusIcon] = match ($status) {
+    'verified' => ['text-green-500', 'bg-green-500', 'check-circle'],
+    'not_verified' => ['text-red-500', 'bg-red-500', 'x-circle'],
+    'pending' => ['text-blue-500', 'bg-blue-500', 'loader'],
+    'failed' => ['text-gray-500', 'bg-gray-500', 'alert-circle'],
+    default => ['text-yellow-500', 'bg-yellow-500', 'alert-triangle'],
+  };
+  $final_score = max(0, $final_score);
    
   // Count metrics (only for external)
   $textMatchCount = count($match_scores ?? []);
@@ -116,32 +95,12 @@
     <div class="relative">
       <div class="flex gap-4">
         
-        {{-- Left Navigation Widget - For both Internal and External certificates --}}
+        {{-- Left Navigation Widget --}}
         <div class="hidden md:block flex-shrink-0">
           <div class="fixed left-4 lg:left-6 top-1/2 -translate-y-1/2 z-20">
             <div class="glass-card-strong rounded-2xl p-3 space-y-2" id="resultsNav">
               
-              @if($isInternal)
-              {{-- Internal Navigation Buttons (2 sections only) --}}
-              <button type="button" data-slide-target="internal-status" class="results-nav-btn active w-14 h-14 rounded-xl flex items-center justify-center transition-all duration-300 hover:scale-110 group relative">
-                <div class="w-10 h-10 rounded-full {{ $internal_verified ? 'bg-green-100 dark:bg-green-900/40' : 'bg-red-100 dark:bg-red-900/40' }} flex items-center justify-center group-hover:bg-opacity-80 transition-colors">
-                  <i data-lucide="{{ $statusIcon }}" class="w-6 h-6 {{ $statusColor }}"></i>
-                </div>
-                <div class="absolute left-full ml-3 px-3 py-1.5 bg-[#222223] dark:bg-[#FEFEFE] text-white dark:text-[#222223] text-sm font-medium rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                  {{ __('results.overallStatus') }}
-                </div>
-              </button>
               
-              <button type="button" data-slide-target="internal-detail" class="results-nav-btn w-14 h-14 rounded-xl flex items-center justify-center transition-all duration-300 hover:scale-110 group relative">
-                <div class="w-10 h-10 rounded-full bg-[#B62A2D]/10 dark:bg-[#B62A2D]/20 flex items-center justify-center group-hover:bg-[#B62A2D]/20 dark:group-hover:bg-[#B62A2D]/30 transition-colors">
-                  <i data-lucide="clipboard-check" class="w-6 h-6 text-[#B62A2D]"></i>
-                </div>
-                <div class="absolute left-full ml-3 px-3 py-1.5 bg-[#222223] dark:bg-[#FEFEFE] text-white dark:text-[#222223] text-sm font-medium rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                  {{ __('results.verificationDetails') }}
-                </div>
-              </button>
-              
-              @else
               {{-- External Navigation Buttons --}}
               <button type="button" data-slide-target="overall" class="results-nav-btn active w-14 h-14 rounded-xl flex items-center justify-center transition-all duration-300 hover:scale-110 group relative">
                 <div class="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900/40 flex items-center justify-center group-hover:bg-green-200 dark:group-hover:bg-green-800/50 transition-colors">
@@ -199,23 +158,15 @@
                 </div>
               </button>
               @endif
-              @endif
+              
             </div>
           </div>
         </div>
 
-        {{-- Mobile Navigation - For both Internal and External --}}
+        {{-- Mobile Navigation --}}
         <div class="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-full px-4">
           <div class="glass-card-strong rounded-full px-3 py-2.5 flex items-center justify-center gap-2 sm:gap-3 shadow-2xl overflow-x-auto" id="resultsNavMobile">
-            @if($isInternal)
-            {{-- Internal Mobile Navigation (2 sections only) --}}
-            <button type="button" data-slide-target="internal-status" class="results-nav-btn-mobile active w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all duration-300 flex-shrink-0">
-              <i data-lucide="{{ $statusIcon }}" class="w-4 h-4 sm:w-5 sm:h-5 {{ $statusColor }}"></i>
-            </button>
-            <button type="button" data-slide-target="internal-detail" class="results-nav-btn-mobile w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all duration-300 flex-shrink-0">
-              <i data-lucide="clipboard-check" class="w-4 h-4 sm:w-5 sm:h-5 text-[#B62A2D]"></i>
-            </button>
-            @else
+            
             {{-- External Mobile Navigation --}}
             <button type="button" data-slide-target="overall" class="results-nav-btn-mobile active w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center transition-all duration-300 flex-shrink-0">
               <i data-lucide="check-circle" class="w-4 h-4 sm:w-5 sm:h-5 text-green-500"></i>
@@ -238,142 +189,13 @@
               <i data-lucide="file-scan" class="w-4 h-4 sm:w-5 sm:h-5 text-blue-500"></i>
             </button>
             @endif
-            @endif
+            
           </div>
         </div>
 
         <div class="flex-1 min-w-0 pb-24 md:pb-0">
           
-          @if($isInternal)
-          {{-- ========================================== --}}
-          {{-- INTERNAL CERTIFICATE RESULTS (Simplified) --}}
-          {{-- ========================================== --}}
-          <div class="results-slider-container relative overflow-visible md:overflow-hidden">
-            
-            {{-- Section 1: Status Keseluruhan --}}
-            <div class="results-slide active" data-slide="internal-status">
-              <div class="glass-card-strong rounded-2xl p-8 animate-fade-in">
-                {{-- Status Header --}}
-                <div class="flex flex-col md:flex-row items-center justify-between gap-6">
-                  <div class="flex items-center gap-6">
-                    <div class="p-4 rounded-full {{ $internal_verified ? 'bg-green-100 dark:bg-green-900/40' : 'bg-red-100 dark:bg-red-900/40' }}">
-                      <i data-lucide="{{ $statusIcon }}" class="{{ $statusColor }}" style="width:48px;height:48px"></i>
-                    </div>
-                    <div>
-                      <h2 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">{{ __('results.internalVerificationTitle') }}</h2>
-                      <p class="text-3xl font-extrabold {{ $statusColor }}">{{ $statusLabel }}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {{-- Section 2: Detail Verifikasi (Combined) --}}
-            <div class="results-slide" data-slide="internal-detail">
-              <div class="glass-card-strong rounded-2xl p-8 animate-fade-in">
-                <div class="flex items-start gap-4 mb-6">
-                  <div class="p-3 bg-[#B62A2D] rounded-lg">
-                    <i data-lucide="clipboard-check" class="w-8 h-8 text-white"></i>
-                  </div>
-                  <div>
-                    <h3 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-1">{{ __('results.verificationDetails') }}</h3>
-                    <p class="text-gray-600 dark:text-gray-400">{{ __('results.internalVerificationDesc') }}</p>
-                  </div>
-                </div>
-                
-                {{-- Comparison Layout: Desktop side-by-side, Mobile vertical --}}
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-                  {{-- Left: Data yang Dimasukkan --}}
-                  <div class="bg-gray-50 dark:bg-[#333334] rounded-xl p-5">
-                    <h4 class="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase mb-4 flex items-center gap-2">
-                      <i data-lucide="edit-3" class="w-4 h-4"></i>
-                      {{ __('results.submittedData') }}
-                    </h4>
-                    <div class="space-y-3">
-                      <div>
-                        <p class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-1">{{ __('form.name') }}</p>
-                        <p class="font-semibold text-[#222223] dark:text-[#FEFEFE]">{{ $certificate->nama }}</p>
-                      </div>
-                      <div>
-                        <p class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-1">{{ __('form.nim') }}</p>
-                        <p class="font-semibold text-[#222223] dark:text-[#FEFEFE]">{{ $certificate->nim }}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {{-- Right: Hasil Pencocokan --}}
-                  <div class="{{ $internal_verified ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800' : 'bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800' }} rounded-xl p-5">
-                    <h4 class="text-sm font-bold {{ $internal_verified ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }} uppercase mb-4 flex items-center gap-2">
-                      <i data-lucide="database" class="w-4 h-4"></i>
-                      {{ __('results.databaseMatch') }}
-                    </h4>
-                    
-                    @if($internal_participant_data)
-                    <div class="space-y-3">
-                      {{-- NIM Match --}}
-                      <div class="flex items-center justify-between p-3 bg-white/50 dark:bg-black/20 rounded-lg">
-                        <div>
-                          <p class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-1">{{ __('form.nim') }}</p>
-                          <p class="font-semibold {{ $internal_verified ? 'text-green-800 dark:text-green-300' : 'text-red-800 dark:text-red-300' }}">{{ $internal_participant_data['nim'] }}</p>
-                        </div>
-                        <i data-lucide="check-circle" class="w-6 h-6 text-green-500"></i>
-                      </div>
-                      {{-- Name Match --}}
-                      @php
-                        $nameMatch = strtolower(trim($certificate->nama)) === strtolower(trim($internal_participant_data['name']));
-                        $similarity = 0;
-                        if (!$nameMatch) {
-                          similar_text(strtolower($certificate->nama), strtolower($internal_participant_data['name']), $similarity);
-                        }
-                      @endphp
-                      <div class="flex items-center justify-between p-3 bg-white/50 dark:bg-black/20 rounded-lg">
-                        <div>
-                          <p class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-1">{{ __('form.name') }}</p>
-                          <p class="font-semibold {{ $nameMatch ? 'text-green-800 dark:text-green-300' : 'text-amber-700 dark:text-amber-400' }}">{{ $internal_participant_data['name'] }}</p>
-                          @if(!$nameMatch)
-                          <p class="text-xs text-amber-600 dark:text-amber-500 mt-1">{{ __('results.nameMismatch') }}</p>
-                          @endif
-                        </div>
-                        @if($nameMatch)
-                        <i data-lucide="check-circle" class="w-6 h-6 text-green-500"></i>
-                        @else
-                        <i data-lucide="alert-circle" class="w-6 h-6 text-amber-500"></i>
-                        @endif
-                      </div>
-                    </div>
-                    @else
-                    <div class="text-center py-4">
-                      <i data-lucide="x-circle" class="w-10 h-10 text-red-500 mx-auto mb-2"></i>
-                      <p class="text-red-700 dark:text-red-400 font-semibold">{{ __('results.noDataFound') }}</p>
-                      <p class="text-red-600 dark:text-red-500 text-sm mt-1">{{ __('results.noDataFoundDesc') }}</p>
-                    </div>
-                    @endif
-                  </div>
-                </div>
-
-                {{-- Event Info (non-editable, auto-filled) --}}
-                <div class="bg-gray-100 dark:bg-[#2a2a2b] rounded-xl p-5">
-                  <h4 class="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase mb-4 flex items-center gap-2">
-                    <i data-lucide="calendar" class="w-4 h-4"></i>
-                    {{ __('results.eventInfo') ?? 'Informasi Kegiatan' }}
-                  </h4>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <p class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-1">{{ __('form.eventName') }}</p>
-                      <p class="font-semibold text-[#222223] dark:text-[#FEFEFE]">{{ $certificate->nama_kegiatan }}</p>
-                    </div>
-                    <div>
-                      <p class="text-xs text-gray-500 dark:text-gray-400 uppercase mb-1">{{ __('form.organizer') }}</p>
-                      <p class="font-semibold text-[#222223] dark:text-[#FEFEFE]">{{ $certificate->penyelenggara }}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-          </div>
-
-          @else
+          
           {{-- ========================================== --}}
           {{-- EXTERNAL CERTIFICATE RESULTS (Full)       --}}
           {{-- ========================================== --}}
@@ -424,20 +246,8 @@
                     </div>
                 </div>
                 
-                {{-- Reasons behind the verdict, one per check --}}
                 <div class="mt-8">
-                  <h3 class="text-lg font-bold text-[#222223] dark:text-[#FEFEFE] mb-3">{{ __('results.checksTitle') }}</h3>
-                  @forelse($checks ?? [] as $check)
-                    <div class="flex items-start justify-between gap-4 py-3 border-t border-gray-200 dark:border-gray-700">
-                      <div>
-                        <p class="font-medium text-[#222223] dark:text-[#FEFEFE]">{{ __('results.check_' . $check['key']) }}</p>
-                        <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('results.reason_' . $check['code']) }}</p>
-                      </div>
-                      <span class="flex-shrink-0 text-sm font-semibold {{ ['pass' => 'text-green-700 dark:text-green-400', 'fail' => 'text-red-700 dark:text-red-400'][$check['status']] ?? 'text-yellow-700 dark:text-yellow-400' }}">{{ __('results.checkStatus_' . $check['status']) }}</span>
-                    </div>
-                  @empty
-                    <p class="text-sm text-gray-600 dark:text-gray-300">{{ ['pending' => __('results.pendingDesc'), 'failed' => __('results.failedDesc')][$status] ?? __('results.checksMissing') }}</p>
-                  @endforelse
+                  @include('partials.checks')
                 </div>
               </div>
             </div>
@@ -694,8 +504,7 @@
               </div>
             </div>
           </div>
-          @endif
-          {{-- End of Internal/External conditional --}}
+          
         </div>
 
       </div>
@@ -725,7 +534,7 @@
         </a>
         
         {{-- Download Button (Only for External) --}}
-        @if(!$isInternal)
+        
         <button type="button" onclick="window.print()" class="results-action-btn w-14 h-14 rounded-xl flex items-center justify-center transition-all duration-300 hover:scale-110 group relative" title="{{ __('results.downloadReport') }}">
           <div class="w-10 h-10 rounded-full bg-[#B62A2D]/10 dark:bg-[#B62A2D]/20 flex items-center justify-center group-hover:bg-[#B62A2D]/20 dark:group-hover:bg-[#B62A2D]/30 transition-colors">
             <i data-lucide="download" class="w-6 h-6 text-[#B62A2D]"></i>
@@ -734,7 +543,7 @@
             {{ __('results.downloadReport') }}
           </div>
         </button>
-        @endif
+        
       </div>
     </div>
 
@@ -749,15 +558,15 @@
         <i data-lucide="refresh-cw" class="w-6 h-6 text-[#B62A2D] pointer-events-none"></i>
       </a>
       {{-- Download Button (Only for External) --}}
-      @if(!$isInternal)
+      
       <button type="button" onclick="window.print()" class="w-14 h-14 rounded-full flex items-center justify-center shadow-xl bg-[#B62A2D] border-2 border-[#B62A2D] hover:scale-110 transition-transform active:scale-95">
         <i data-lucide="download" class="w-6 h-6 text-white pointer-events-none"></i>
       </button>
-      @endif
+      
     </div>
 
     {{-- Certificate View Modal with Zoom/Drag --}}
-    @if(!$isInternal && !empty($certificate->berkas))
+    @if(!empty($certificate->berkas))
     <div id="certificateModal" class="fixed inset-0 z-[9999] hidden items-center justify-center" role="dialog" aria-modal="true">
       {{-- Overlay that covers EVERYTHING including header --}}
       <div id="certificateModalOverlay" class="fixed inset-0 bg-black/80 backdrop-blur-md"></div>
@@ -992,11 +801,9 @@
 .results-nav-btn-mobile { background: rgba(255, 255, 255, 0.7); border: 2px solid transparent; }
 .results-nav-btn-mobile.active { background: rgba(255, 255, 255, 0.9); border-color: #B62A2D; box-shadow: 0 0 0 3px rgba(182, 42, 45, 0.3); }
 .results-nav-btn-mobile.active[data-slide-target="overall"] { border-color: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.3); }
-.results-nav-btn-mobile.active[data-slide-target="internal-status"] { border-color: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.3); }
 .dark .results-nav-btn-mobile { background: rgba(68, 68, 69, 0.8); }
 .dark .results-nav-btn-mobile.active { background: rgba(68, 68, 69, 1); border-color: #B62A2D; box-shadow: 0 0 0 3px rgba(182, 42, 45, 0.4); }
 .dark .results-nav-btn-mobile.active[data-slide-target="overall"] { border-color: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.4); }
-.dark .results-nav-btn-mobile.active[data-slide-target="internal-status"] { border-color: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.4); }
 
 .results-slider-container { min-height: 400px; isolation: isolate; }
 .results-slide .glass-card-strong { overflow: hidden; isolation: isolate; box-shadow: 0 4px 20px rgba(34, 34, 35, 0.08); }
@@ -1069,7 +876,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Certificate File Viewer - Modal with Zoom/Drag
-  @if(!$isInternal && !empty($certificate->berkas))
+  @if(!empty($certificate->berkas))
   const viewCertificateBtn = document.getElementById('viewCertificateBtn');
   const viewCertificateBtnMobile = document.getElementById('viewCertificateBtnMobile');
   const certificateModal = document.getElementById('certificateModal');

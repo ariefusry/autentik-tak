@@ -46,68 +46,20 @@
         <form id="certForm" method="POST" action="{{ route('certificate.store') }}" enctype="multipart/form-data">
         @csrf
         
-        <!-- Certificate Type Toggle -->
-        <div class="mb-8">
-          <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
-            {{ __('form.certificateType') }} <span class="text-red-500">*</span>
-          </label>
-          <div class="flex gap-4">
-            <label class="flex-1 cursor-pointer">
-              <input type="radio" name="certificate_type" value="internal" class="peer hidden" checked />
-              <div class="peer-checked:bg-[#B62A2D] peer-checked:text-white peer-checked:border-[#B62A2D] bg-white dark:bg-[#333334] border-2 border-gray-300 dark:border-gray-600 rounded-xl p-4 text-center transition-all duration-300 hover:border-[#B62A2D]">
-                <div class="flex items-center justify-center gap-2">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                  </svg>
-                  <span class="font-semibold">{{ __('form.internal') }}</span>
-                </div>
-                <p class="text-xs mt-1 opacity-80">{{ __('form.internalDesc') }}</p>
-              </div>
-            </label>
-            <label class="flex-1 cursor-pointer">
-              <input type="radio" name="certificate_type" value="external" class="peer hidden" />
-              <div class="peer-checked:bg-[#B62A2D] peer-checked:text-white peer-checked:border-[#B62A2D] bg-white dark:bg-[#333334] border-2 border-gray-300 dark:border-gray-600 rounded-xl p-4 text-center transition-all duration-300 hover:border-[#B62A2D]">
-                <div class="flex items-center justify-center gap-2">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"/>
-                  </svg>
-                  <span class="font-semibold">{{ __('form.external') }}</span>
-                </div>
-                <p class="text-xs mt-1 opacity-80">{{ __('form.externalDesc') }}</p>
-              </div>
-            </label>
-          </div>
-        </div>
+        <p class="mb-8 text-gray-700 dark:text-gray-300">
+          {{ __('form.internalElsewhere') }}
+          <a href="{{ route('internal.create') }}" class="font-semibold text-[#B62A2D] dark:text-[#f08a8c] underline">{{ __('internal.title') }}</a>
+        </p>
 
         <!-- TOP SECTION: Event Names (Full Width) -->
         <div class="mb-6">
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <!-- Event Name (ID) - Dropdown for Internal, Text Input for External -->
+            <!-- Event Name (ID) -->
             <div id="eventNameFieldsWrapper">
               <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('form.eventName') }} <span class="text-red-500">*</span></label>
               
-              <!-- Dropdown for Internal Certificate -->
-              <div id="eventNameDropdownWrapper">
-                <select name="nama_kegiatan" id="eventNameDropdown" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all" required>
-                  <option value="">{{ __('form.selectEvent') }}</option>
-                  @foreach($events as $event)
-                    <option value="{{ $event->event_name }}" 
-                            data-event-name-en="{{ $event->event_name_en ?? '' }}"
-                            data-organizer="{{ $event->organizer ?? '' }}"
-                            data-academic-year="{{ $event->academic_year ?? '' }}"
-                            data-event-date="{{ $event->event_date ? $event->event_date->format('Y-m-d') : '' }}"
-                            data-start-date="{{ $event->start_date ? $event->start_date->format('Y-m-d') : '' }}"
-                            data-end-date="{{ $event->end_date ? $event->end_date->format('Y-m-d') : '' }}">
-                      {{ $event->event_name }}
-                    </option>
-                  @endforeach
-                </select>
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('form.eventNameInternalHint') }}</p>
-              </div>
-              
-              <!-- Text Input for External Certificate -->
-              <div id="eventNameTextWrapper" class="hidden">
-                <input type="text" name="nama_kegiatan_external" id="eventNameText" placeholder="{{ __('form.eventNamePlaceholder') }}" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all" />
+              <div id="eventNameTextWrapper">
+                <input type="text" name="nama_kegiatan" id="eventNameText" required placeholder="{{ __('form.eventNamePlaceholder') }}" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all" />
               </div>
             </div>
 
@@ -137,21 +89,15 @@
               <input type="text" name="tahun_akademik" id="academicYearInput" placeholder="{{ __('form.academicYearPlaceholder') }}" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all bg-gray-50 dark:bg-gray-800/50" />
             </div>
 
-            <!-- Event Date (Single Day) - For Internal -->
-            <div id="eventDateWrapper">
-              <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('form.eventDate') }}</label>
-              <input type="date" name="tanggal_kegiatan" id="eventDateInput" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all disabled:opacity-50 disabled:cursor-not-allowed bg-gray-50 dark:bg-gray-800/50" disabled />
-            </div>
-
             <!-- Start Date + End Date (2 columns) -->
             <div id="dateFieldsWrapper" class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('form.startDate') }} <span class="text-red-500 hidden" id="startDateRequired">*</span></label>
-                <input type="date" name="tanggal_mulai" id="startDate" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all disabled:opacity-50 disabled:cursor-not-allowed bg-gray-50 dark:bg-gray-800/50" disabled />
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('form.startDate') }} <span class="text-red-500" id="startDateRequired">*</span></label>
+                <input type="date" name="tanggal_mulai" id="startDate" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all bg-gray-50 dark:bg-gray-800/50" required />
               </div>
               <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('form.endDate') }} <span class="text-red-500 hidden" id="endDateRequired">*</span></label>
-                <input type="date" name="tanggal_selesai" id="endDate" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all disabled:opacity-50 disabled:cursor-not-allowed bg-gray-50 dark:bg-gray-800/50" disabled />
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('form.endDate') }} <span class="text-red-500" id="endDateRequired">*</span></label>
+                <input type="date" name="tanggal_selesai" id="endDate" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all bg-gray-50 dark:bg-gray-800/50" required />
               </div>
             </div>
           </div>
@@ -166,17 +112,8 @@
               <input type="text" name="nama" id="nameInput" placeholder="{{ __('form.namePlaceholder') }}" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all" required />
             </div>
 
-            <!-- NIM Field (Only for Internal) -->
-            <div id="nimField" class="transition-all duration-300">
-              <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                {{ __('form.nim') }} <span class="text-red-500">*</span>
-              </label>
-              <input type="text" name="nim" id="nimInput" placeholder="{{ __('form.nimPlaceholder') }}" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all" />
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ __('form.nimHint') }}</p>
-            </div>
-
-            <!-- File Upload (External Only) -->
-            <div id="fileUploadSection" class="hidden">
+            <!-- File Upload -->
+            <div id="fileUploadSection">
               <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('form.fileUpload') }} <span class="text-red-500">*</span></label>
               <div id="fileDropZone" class="relative glass-input border-2 border-dashed border-[#B62A2D]/30 rounded-2xl p-6 text-center hover:border-[#B62A2D] transition-all duration-300 hover:bg-white/80 dark:hover:bg-[#333334]/80">
                 <!-- Drag-over overlay -->
@@ -246,262 +183,16 @@
 document.addEventListener('DOMContentLoaded', function() {
   const form = document.getElementById('certForm');
   const fileInput = document.getElementById('fileInput');
-  const nimField = document.getElementById('nimField');
-  const nimInput = document.getElementById('nimInput');
-  const nameInput = document.getElementById('nameInput');
-  const certificateTypeRadios = document.querySelectorAll('input[name="certificate_type"]');
-  
-  // Event name elements
-  const eventNameDropdownWrapper = document.getElementById('eventNameDropdownWrapper');
-  const eventNameTextWrapper = document.getElementById('eventNameTextWrapper');
-  const eventNameDropdown = document.getElementById('eventNameDropdown');
-  const eventNameText = document.getElementById('eventNameText');
-  const eventNameEng = document.getElementById('eventNameEng');
-  const organizerInput = document.getElementById('organizerInput');
-  const academicYearInput = document.getElementById('academicYearInput');
-  
-  // Date elements
-  const eventDateWrapper = document.getElementById('eventDateWrapper');
-  const eventDateInput = document.getElementById('eventDateInput');
-  const dateFieldsWrapper = document.getElementById('dateFieldsWrapper');
-  const startDateInput = document.getElementById('startDate');
-  const endDateInput = document.getElementById('endDate');
-  const startDateRequired = document.getElementById('startDateRequired');
-  const endDateRequired = document.getElementById('endDateRequired');
-  
-  // File upload section (only for External)
-  const fileUploadSection = document.getElementById('fileUploadSection');
-  
   // Field label mapping for display names
   const fieldLabels = {
     'nama': '{{ __("form.name") }}',
-    'nim': '{{ __("form.nim") }}',
     'penyelenggara': '{{ __("form.organizer") }}',
     'tanggal_mulai': '{{ __("form.startDate") }}',
     'tanggal_selesai': '{{ __("form.endDate") }}',
-    'tanggal_kegiatan': '{{ __("form.eventDate") }}',
     'nama_kegiatan': '{{ __("form.eventName") }}',
     'confirmData': '{{ __("form.confirmData") }}',
     'fileInput': '{{ __("form.fileUpload") }}'
   };
-
-  // Toggle fields based on certificate type
-  function toggleFieldsBasedOnType() {
-    const selectedType = document.querySelector('input[name="certificate_type"]:checked').value;
-    
-    if (selectedType === 'internal') {
-      // Show NIM field
-      nimField.classList.remove('hidden');
-      nimInput.setAttribute('required', 'true');
-      
-      // Show dropdown, hide text input
-      eventNameDropdownWrapper.classList.remove('hidden');
-      eventNameTextWrapper.classList.add('hidden');
-      eventNameDropdown.setAttribute('required', 'true');
-      eventNameDropdown.setAttribute('name', 'nama_kegiatan');
-      eventNameText.removeAttribute('required');
-      eventNameText.removeAttribute('name');
-      
-      // Hide file upload for internal
-      fileUploadSection.classList.add('hidden');
-      fileInput.removeAttribute('required');
-      fileInput.value = '';
-      
-      // Show event date wrapper for internal
-      eventDateWrapper.classList.remove('hidden');
-      
-      // Reset date fields based on selected event
-      handleEventDateToggle();
-      
-      // Make organizer, academic year, and dates readonly for internal
-      if (organizerInput) organizerInput.setAttribute('readonly', 'true');
-      if (academicYearInput) academicYearInput.setAttribute('readonly', 'true');
-      
-    } else {
-      // Hide NIM field
-      nimField.classList.add('hidden');
-      nimInput.removeAttribute('required');
-      nimInput.value = '';
-      removeErrorState(nimInput);
-      
-      // Hide dropdown, show text input
-      eventNameDropdownWrapper.classList.add('hidden');
-      eventNameTextWrapper.classList.remove('hidden');
-      eventNameDropdown.removeAttribute('required');
-      eventNameDropdown.removeAttribute('name');
-      eventNameText.setAttribute('required', 'true');
-      eventNameText.setAttribute('name', 'nama_kegiatan');
-      
-      // Show file upload for external
-      fileUploadSection.classList.remove('hidden');
-      fileInput.setAttribute('required', 'true');
-      
-      // Hide event date wrapper for external
-      eventDateWrapper.classList.add('hidden');
-      
-      // Enable all date fields for external
-      startDateInput.disabled = false;
-      startDateInput.required = true;
-      endDateInput.disabled = false;
-      endDateInput.required = true;
-      eventDateInput.disabled = true;
-      
-      // Make fields editable for external
-      if (organizerInput) organizerInput.removeAttribute('readonly');
-      if (academicYearInput) academicYearInput.removeAttribute('readonly');
-      eventNameEng.removeAttribute('readonly');
-      
-      // Clear auto-filled fields
-      eventNameDropdown.value = '';
-      eventNameEng.value = '';
-      if (organizerInput) organizerInput.value = '';
-      if (academicYearInput) academicYearInput.value = '';
-      startDateInput.value = '';
-      endDateInput.value = '';
-      eventDateInput.value = '';
-    }
-  }
-
-  // Handle date field toggle based on event data
-  function handleEventDateToggle() {
-    const selectedOption = eventNameDropdown.options[eventNameDropdown.selectedIndex];
-    
-    // Helper function to apply disabled styling - use inline style for guaranteed effect
-    function applyDisabledStyle(input) {
-      input.disabled = true;
-      input.style.opacity = '0.5';
-      input.style.cursor = 'not-allowed';
-      input.classList.add('opacity-50', 'cursor-not-allowed');
-    }
-    
-    // Helper function to remove disabled styling
-    function removeDisabledStyle(input) {
-      input.disabled = false;
-      input.style.opacity = '';
-      input.style.cursor = '';
-      input.classList.remove('opacity-50', 'cursor-not-allowed');
-    }
-    
-    if (!selectedOption || !selectedOption.value) {
-      // No event selected - disable all date fields
-      applyDisabledStyle(eventDateInput);
-      eventDateInput.value = '';
-      applyDisabledStyle(startDateInput);
-      startDateInput.value = '';
-      startDateInput.required = false;
-      startDateRequired.classList.add('hidden');
-      applyDisabledStyle(endDateInput);
-      endDateInput.value = '';
-      endDateInput.required = false;
-      endDateRequired.classList.add('hidden');
-      return;
-    }
-    
-    // Get date values - check for non-empty strings
-    const eventDate = selectedOption.getAttribute('data-event-date') || '';
-    const startDate = selectedOption.getAttribute('data-start-date') || '';
-    const endDate = selectedOption.getAttribute('data-end-date') || '';
-    
-    console.log('Date values:', { eventDate, startDate, endDate }); // Debug
-    
-    if (eventDate && eventDate.trim() !== '') {
-      // Single day event - enable event date, disable start/end
-      removeDisabledStyle(eventDateInput);
-      eventDateInput.value = eventDate;
-      eventDateInput.setAttribute('readonly', 'true');
-      
-      applyDisabledStyle(startDateInput);
-      startDateInput.value = '';
-      startDateInput.required = false;
-      startDateRequired.classList.add('hidden');
-      
-      applyDisabledStyle(endDateInput);
-      endDateInput.value = '';
-      endDateInput.required = false;
-      endDateRequired.classList.add('hidden');
-      
-    } else if (startDate && startDate.trim() !== '' && endDate && endDate.trim() !== '') {
-      // Multi-day event - disable event date, enable start/end
-      applyDisabledStyle(eventDateInput);
-      eventDateInput.value = '';
-      
-      removeDisabledStyle(startDateInput);
-      startDateInput.value = startDate;
-      startDateInput.setAttribute('readonly', 'true');
-      startDateInput.required = true;
-      startDateRequired.classList.remove('hidden');
-      
-      removeDisabledStyle(endDateInput);
-      endDateInput.value = endDate;
-      endDateInput.setAttribute('readonly', 'true');
-      endDateInput.required = true;
-      endDateRequired.classList.remove('hidden');
-      
-    } else {
-      // No date data - disable all
-      applyDisabledStyle(eventDateInput);
-      eventDateInput.value = '';
-      applyDisabledStyle(startDateInput);
-      startDateInput.value = '';
-      startDateInput.required = false;
-      startDateRequired.classList.add('hidden');
-      applyDisabledStyle(endDateInput);
-      endDateInput.value = '';
-      endDateInput.required = false;
-      endDateRequired.classList.add('hidden');
-    }
-  }
-  
-  // Auto-fill fields when event is selected from dropdown
-  eventNameDropdown.addEventListener('change', function() {
-    const selectedOption = this.options[this.selectedIndex];
-    
-    if (selectedOption && selectedOption.value) {
-      // Auto-fill Event Name English
-      const eventNameEnValue = selectedOption.getAttribute('data-event-name-en');
-      if (eventNameEnValue) {
-        eventNameEng.value = eventNameEnValue;
-        eventNameEng.setAttribute('readonly', 'true');
-      } else {
-        eventNameEng.value = '';
-        eventNameEng.setAttribute('readonly', 'true');
-      }
-      
-      // Auto-fill Organizer
-      const organizerValue = selectedOption.getAttribute('data-organizer');
-      if (organizerValue && organizerInput) {
-        organizerInput.value = organizerValue;
-        organizerInput.setAttribute('readonly', 'true');
-      }
-      
-      // Auto-fill Academic Year
-      const academicYearValue = selectedOption.getAttribute('data-academic-year');
-      if (academicYearValue && academicYearInput) {
-        academicYearInput.value = academicYearValue;
-        academicYearInput.setAttribute('readonly', 'true');
-      }
-      
-      // Handle date toggle
-      handleEventDateToggle();
-      
-      // Remove error state from dropdown
-      removeErrorState(eventNameDropdown);
-    } else {
-      // Clear auto-filled fields
-      eventNameEng.value = '';
-      if (organizerInput) organizerInput.value = '';
-      if (academicYearInput) academicYearInput.value = '';
-      handleEventDateToggle();
-    }
-  });
-
-  // Add listeners to certificate type radios
-  certificateTypeRadios.forEach(radio => {
-    radio.addEventListener('change', toggleFieldsBasedOnType);
-  });
-
-  // Initialize fields based on type
-  toggleFieldsBasedOnType();
 
   // Remove default browser validation
   form.setAttribute('novalidate', 'true');
@@ -585,29 +276,12 @@ document.addEventListener('DOMContentLoaded', function() {
     const errors = [];
     let firstErrorField = null;
     
-    // Get current certificate type
-    const selectedType = document.querySelector('input[name="certificate_type"]:checked').value;
-
     // Re-query inputs fresh each time to get current required state
     const currentInputs = form.querySelectorAll('input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"])');
     
     // Check required text/date inputs
     currentInputs.forEach(input => {
-      // Skip NIM validation for external certificates
-      if (input.name === 'nim' && selectedType !== 'internal') {
-        return;
-      }
-      
-      // Skip non-required fields
-      if (!input.hasAttribute('required') && !(input.name === 'nim' && selectedType === 'internal')) {
-        return;
-      }
-      
-      // Check if field is required and empty
-      const isNimRequired = input.name === 'nim' && selectedType === 'internal';
-      const isOtherRequired = input.hasAttribute('required');
-      
-      if ((isNimRequired || isOtherRequired) && !input.value.trim()) {
+      if (input.hasAttribute('required') && !input.value.trim()) {
         const label = fieldLabels[input.name] || input.name;
         if (!errors.includes(label)) {
           errors.push(label);
@@ -617,37 +291,12 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
 
-    // Check event name based on certificate type
-    if (selectedType === 'internal') {
-      // Check dropdown for internal
-      if (!eventNameDropdown.value) {
-        const label = fieldLabels['nama_kegiatan'];
-        if (!errors.includes(label)) {
-          errors.push(label);
-        }
-        addErrorState(eventNameDropdown);
-        if (!firstErrorField) firstErrorField = eventNameDropdown;
-      }
-    } else {
-      // Check text input for external
-      if (!eventNameText.value.trim()) {
-        const label = fieldLabels['nama_kegiatan'];
-        if (!errors.includes(label)) {
-          errors.push(label);
-        }
-        addErrorState(eventNameText);
-        if (!firstErrorField) firstErrorField = eventNameText;
-      }
-    }
-
-    // Check file input (only for External certificates)
-    if (selectedType === 'external') {
-      if (!fileInput.files || fileInput.files.length === 0) {
-        const dropZone = document.getElementById('fileDropZone');
-        errors.push(fieldLabels['fileInput']);
-        addErrorState(dropZone);
-        if (!firstErrorField) firstErrorField = dropZone;
-      }
+    // Check file input
+    if (!fileInput.files || fileInput.files.length === 0) {
+      const dropZone = document.getElementById('fileDropZone');
+      errors.push(fieldLabels['fileInput']);
+      addErrorState(dropZone);
+      if (!firstErrorField) firstErrorField = dropZone;
     }
 
     // Check checkbox

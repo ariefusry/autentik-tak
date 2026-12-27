@@ -4,8 +4,6 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Certificate;
-use App\Models\Event;
-use App\Models\EventParticipant;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
 use App\Jobs\VerifyCertificateJob; // Job baru
@@ -30,15 +28,11 @@ class CertificateController extends Controller
 
     public function create()
     {
-        $events = Event::orderBy('event_name', 'asc')
-            ->get(['id', 'event_name', 'event_name_en', 'organizer', 'academic_year', 'event_date', 'start_date', 'end_date']);
-        return view('form', compact('events'));
+        return view('form');
     }
 
     public function store(Request $request)
     {
-        $isInternal = $request->certificate_type === 'internal';
-
         $rules = [
             'nama' => 'required|string|max:255',
             'tahun_akademik' => 'nullable|string|max:255',
@@ -48,14 +42,8 @@ class CertificateController extends Controller
             'tanggal_selesai' => 'nullable|date',
             'nama_kegiatan' => 'required|string|max:255',
             'nama_kegiatan_inggris' => 'nullable|string|max:255',
-            'certificate_type' => 'required|in:internal,external',
+            'berkas' => 'required|mimes:jpg,jpeg,png,pdf|max:5120',
         ];
-
-        if ($isInternal) {
-            $rules['nim'] = 'required|string|max:50';
-        } else {
-            $rules['berkas'] = 'required|mimes:jpg,jpeg,png,pdf|max:5120';
-        }
 
         $validated = $request->validate($rules);
 
@@ -67,51 +55,6 @@ class CertificateController extends Controller
             return back()->withErrors(['tanggal' => 'Tanggal Kegiatan atau Tanggal Mulai dan Selesai harus diisi.'])->withInput();
         }
 
-        if ($isInternal) {
-            $verificationResult = $this->verifyInternalCertificate(
-                $request->nim,
-                $request->nama,
-                $request->nama_kegiatan,
-                $request->penyelenggara
-            );
-        
-            // Save internal certificate to database for history tracking
-            $certificate = Certificate::create([
-                'user_id' => Auth::id(),
-                'certificate_type' => 'internal',
-                'nim' => $request->nim,
-                'nama' => $request->nama,
-                'tahun_akademik' => $request->tahun_akademik,
-                'penyelenggara' => $request->penyelenggara,
-                'tanggal_kegiatan' => $request->tanggal_kegiatan,
-                'tanggal_mulai' => $request->tanggal_mulai,
-                'tanggal_selesai' => $request->tanggal_selesai,
-                'nama_kegiatan' => $request->nama_kegiatan,
-                'nama_kegiatan_inggris' => $request->nama_kegiatan_inggris,
-                'berkas' => null, // Internal certificates don't have file upload
-                'final_score' => $verificationResult['verified'] ? 100 : 0,
-                'is_verified' => $verificationResult['verified'],
-                'internal_verified' => $verificationResult['verified'],
-                'internal_verification_notes' => $verificationResult['notes'],
-            ]);
-        
-            return view('results', [
-                'certificate' => $certificate,
-                'certificate_type' => 'internal',
-                'internal_verified' => $verificationResult['verified'],
-                'internal_verification_notes' => $verificationResult['notes'],
-                'internal_matched_event_name' => $verificationResult['matched_event_name'] ?? null,
-                'internal_participant_data' => $verificationResult['participant_data'] ?? null,
-                'match_scores' => [],
-                'final_score' => $verificationResult['verified'] ? 100 : 0,
-                'verifikasi_ai' => null,
-                'ocr_text' => '',
-                'google_results' => [],
-                'font_results' => [],
-                'ocr_details' => [],
-            ]);
-        }
-
         // EXTERNAL CERTIFICATE - DISPATCH JOB
         $file = $request->file('berkas');
         $path = $file->store('certificates', 'r2');
@@ -119,9 +62,6 @@ class CertificateController extends Controller
         $certificate = Certificate::create([
             'user_id' => Auth::id(),
             'certificate_type' => 'external',
-            'nim' => null,
-            'internal_verified' => false,
-            'internal_verification_notes' => null,
             'nama' => $request->nama,
             'tahun_akademik' => $request->tahun_akademik,
             'penyelenggara' => $request->penyelenggara,
@@ -155,6 +95,10 @@ class CertificateController extends Controller
         $certificate = Certificate::where('id', $id)
             ->where('user_id', Auth::id())
             ->firstOrFail();
+
+        if ($certificate->certificate_type === 'internal') {
+            return view('internal.result', InternalCheckController::resultData($certificate));
+        }
 
         $ocr = $certificate->ocrResults()->latest()->first();
         $analysis = $certificate->analysisResults()->latest()->first();
@@ -221,44 +165,8 @@ class CertificateController extends Controller
 
         // --- END LOGIKA VALIDASI FONT ---
 
-        // Fetch participant data for internal certificates (for history view)
-        $participantData = null;
-        if ($certificate->certificate_type === 'internal' && $certificate->nim) {
-            // Try exact match first, then fuzzy match
-            $event = Event::where('event_name', $certificate->nama_kegiatan)->first();
-            
-            // If not found, try case-insensitive search
-            if (!$event) {
-                $event = Event::whereRaw('LOWER(event_name) = ?', [strtolower($certificate->nama_kegiatan)])->first();
-            }
-            
-            // If still not found, search by participant NIM across all events
-            if (!$event && $certificate->nim) {
-                $participant = EventParticipant::where('nim', $certificate->nim)->first();
-                if ($participant) {
-                    $event = $participant->event;
-                }
-            }
-            
-            if ($event) {
-                $participant = $event->participants()
-                    ->where('nim', $certificate->nim)
-                    ->first();
-                if ($participant) {
-                    $participantData = [
-                        'name' => $participant->participant_name,
-                        'nim' => $participant->nim,
-                        'faculty' => $participant->faculty,
-                        'study_program' => $participant->study_program,
-                        'event_name' => $event->event_name,
-                    ];
-                }
-            }
-        }
-
         return view('results', [
             'certificate' => $certificate,
-            'certificate_type' => $certificate->certificate_type ?? 'external',
             'match_scores' => $analysis->match_scores ?? [],
             'checks' => $analysis->checks ?? [],
             'final_score' => $certificate->final_score,
@@ -267,95 +175,7 @@ class CertificateController extends Controller
             'google_results' => $analysis->google_results ?? [],
             'font_results' => $analysis->font_results ?? [],
             'ocr_details' => $ocrDetails, // Kirim ocrDetails yang sudah diperbarui statusnya
-            'internal_verified' => $certificate->internal_verified ?? false,
-            'internal_verification_notes' => $certificate->internal_verification_notes ?? null,
-            'internal_matched_event_name' => $certificate->nama_kegiatan ?? null,
-            'internal_participant_data' => $participantData,
         ]);
-    }
-
-    private function verifyInternalCertificate(string $nim, string $nama, string $eventName, string $organizer): array
-    {
-        $notes = [];
-        $verified = false;
-        $eventNotFound = false;
-        $matchedEventName = null;
-        $participantData = null;
-
-        // Search for events matching the event name (exact match for dropdown selection)
-        $event = Event::where('event_name', $eventName)->first();
-
-        if (!$event) {
-            $notes[] = __('results.internalEventNotFound');
-            return [
-                'verified' => false, 
-                'notes' => implode("\n", $notes),
-                'event_not_found' => true,
-                'matched_event_name' => null,
-                'participant_data' => null
-            ];
-        }
-
-        $matchedEventName = $event->event_name;
-        $notes[] = __('results.internalEventFound', ['event' => $event->event_name]);
-
-        // Check if participant with NIM exists in this event
-        $participant = $event->participants()
-            ->where('nim', $nim)
-            ->first();
-
-        if ($participant) {
-            $notes[] = __('results.internalNimFound', ['nim' => $nim]);
-            
-            // Store participant data for display
-            $participantData = [
-                'name' => $participant->participant_name,
-                'nim' => $participant->nim,
-                'email' => $participant->email,
-                'faculty' => $participant->faculty,
-                'study_program' => $participant->study_program,
-                'attendance_status' => $participant->attendance_status,
-                'event_name' => $event->event_name,
-                'event_organizer' => $event->organizer,
-                'event_start_date' => $event->start_date,
-                'event_end_date' => $event->end_date,
-            ];
-
-            // Check if name matches (fuzzy)
-            $nameSimilarity = similar_text(
-                strtolower($nama),
-                strtolower($participant->participant_name),
-                $percent
-            );
-
-            if ($percent >= 80) {
-                $notes[] = __('results.internalNameMatch', ['percent' => round($percent)]);
-                $verified = true;
-            } else {
-                $notes[] = __('results.internalNameMismatch', [
-                    'expected' => $participant->participant_name,
-                    'percent' => round($percent)
-                ]);
-            }
-
-            // Check organizer match
-            if (stripos($event->organizer, $organizer) !== false || 
-                stripos($organizer, $event->organizer) !== false) {
-                $notes[] = __('results.internalOrganizerMatch');
-            } else {
-                $notes[] = __('results.internalOrganizerMismatch', ['expected' => $event->organizer]);
-            }
-        } else {
-            $notes[] = __('results.internalNimNotFound', ['nim' => $nim]);
-        }
-
-        return [
-            'verified' => $verified,
-            'notes' => implode("\n", $notes),
-            'event_not_found' => false,
-            'matched_event_name' => $matchedEventName,
-            'participant_data' => $participantData
-        ];
     }
 
     /**
