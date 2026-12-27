@@ -28,8 +28,6 @@
         </div>
       @endif
 
-      @include('partials.earlier-checks', ['earlier' => $certificate->earlierChecks(auth()->user())])
-
       <dl class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-[#222223] dark:text-[#FEFEFE]">
         <div><dt class="text-sm text-gray-600 dark:text-gray-300">{{ __('form.eventName') }}</dt><dd class="font-medium">{{ $certificate->nama_kegiatan }}</dd></div>
         <div><dt class="text-sm text-gray-600 dark:text-gray-300">{{ __('form.nim') }}</dt><dd class="font-medium">{{ $certificate->nim }}</dd></div>
@@ -48,6 +46,7 @@
       @if ($status === 'verified')
         <p class="mt-6 text-sm text-gray-600 dark:text-gray-300">{{ __('internal.ownerNote') }}</p>
       @endif
+      @include('partials.earlier-checks', ['earlier' => $certificate->earlierChecks(auth()->user())])
       <a href="{{ route('internal.create') }}" class="inline-block mt-8 px-6 py-3 bg-[#B62A2D] text-white rounded-lg font-semibold hover:bg-[#9a2426] transition-colors">{{ __('internal.again') }}</a>
     </div>
   </div>

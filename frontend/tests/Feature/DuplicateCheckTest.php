@@ -49,10 +49,10 @@ class DuplicateCheckTest extends TestCase
         $this->check($owner, ['nim' => '222']);
         $url = "/cek-internal/hasil/{$latest->public_token}";
 
-        $this->get($url)->assertOk()->assertDontSee('sudah pernah dicek');
-        $this->actingAs(User::factory()->create())->get($url)->assertOk()->assertDontSee('sudah pernah dicek');
-        $this->actingAs($owner)->get($url)->assertOk()->assertSee('sudah pernah dicek 2 kali');
-        $this->actingAs($this->admin)->get($url)->assertOk()->assertSee('sudah pernah dicek 2 kali');
+        $this->get($url)->assertOk()->assertDontSee('Riwayat cek sebelumnya');
+        $this->actingAs(User::factory()->create())->get($url)->assertOk()->assertDontSee('Riwayat cek sebelumnya');
+        $this->actingAs($owner)->get($url)->assertOk()->assertSee('ini (2 kali)');
+        $this->actingAs($this->admin)->get($url)->assertOk()->assertSee('ini (2 kali)');
     }
 
     public function test_attendance_answer_mentions_earlier_checks(): void
@@ -60,8 +60,8 @@ class DuplicateCheckTest extends TestCase
         $this->check(User::factory()->create());
         $data = ['event_id' => $this->event->id, 'nim' => '111'];
 
-        $this->followingRedirects()->post('/cek-internal', $data)->assertOk()->assertSee('Tercatat hadir')->assertDontSee('sudah pernah dicek');
-        $this->actingAs($this->admin)->followingRedirects()->post('/cek-internal', $data)->assertOk()->assertSee('sudah pernah dicek 1 kali');
+        $this->followingRedirects()->post('/cek-internal', $data)->assertOk()->assertSee('Tercatat hadir')->assertDontSee('Riwayat cek sebelumnya');
+        $this->actingAs($this->admin)->followingRedirects()->post('/cek-internal', $data)->assertOk()->assertSee('ini (1 kali)');
     }
 
     public function test_admin_history_numbers_repeated_checks(): void
@@ -84,22 +84,23 @@ class DuplicateCheckTest extends TestCase
         $otherNim = $this->check($this->admin, ['file_hash' => 'a', 'nim' => '222']);
         $this->actingAs($this->admin);
 
-        $this->get("/cek-internal/hasil/{$other->public_token}")->assertSee('NIM dan kegiatan ini sudah pernah dicek 2 kali')
-            ->assertSee('file berbeda')->assertDontSee('file sama persis');
-        $this->get("/cek-internal/hasil/{$same->public_token}")->assertSee('file berbeda')->assertSee('file sama persis');
-        $this->get("/cek-internal/hasil/{$otherNim->public_token}")->assertSee('Data atau file ini sudah pernah dicek 2 kali');
+        $this->get("/cek-internal/hasil/{$other->public_token}")->assertSee('NIM dan kegiatan ini (2 kali)')
+            ->assertSeeInOrder(['Alasan putusan', 'Riwayat cek sebelumnya', 'bukan hasil file Anda sekarang'])->assertDontSee('file yang sama dengan sekarang');
+        $this->get("/cek-internal/hasil/{$same->public_token}")->assertSee('file yang sama dengan sekarang');
+        $this->get("/cek-internal/hasil/{$otherNim->public_token}")->assertSee('data atau file ini (2 kali)');
     }
 
     public function test_internal_reasons_speak_of_the_event_data(): void
     {
         $certificate = $this->check($this->admin);
         $certificate->analysisResults()->create(['analysis_version' => 'v2.0', 'checks' => [
+            ['key' => 'name', 'status' => 'pass', 'code' => 'text_match'],
             ['key' => 'event_name', 'status' => 'fail', 'code' => 'text_mismatch'],
             ['key' => 'nim', 'status' => 'pass', 'code' => 'nim_match'],
         ]]);
         $url = "/cek-internal/hasil/{$certificate->public_token}";
 
-        $this->get($url)->assertSee('Data kegiatan ini tidak ditemukan di sertifikat.')->assertSee('NIM di sertifikat sama')->assertDontSee('ejaannya');
+        $this->get($url)->assertSee('Data kegiatan ini tidak ditemukan di sertifikat.')->assertSee('Nama pemilik NIM ini ditemukan')->assertSee('NIM di sertifikat sama')->assertDontSee('ejaannya');
         $certificate->update(['certificate_type' => 'external']);
         $this->actingAs($this->admin)->get("/admin/certificate/{$certificate->id}/result")->assertSee('ejaannya');
     }
@@ -115,7 +116,7 @@ class DuplicateCheckTest extends TestCase
         $this->assertSame([$first->id], $sameFile->earlierChecks($this->admin)->pluck('id')->all());
         $this->assertSame([$first->id], $sameData->earlierChecks($this->admin)->pluck('id')->all());
         $this->assertCount(0, $other->earlierChecks($this->admin));
-        $this->actingAs($this->admin)->get("/admin/certificate/{$sameFile->id}/result")->assertOk()->assertSee('sudah pernah dicek 1 kali');
+        $this->actingAs($this->admin)->get("/admin/certificate/{$sameFile->id}/result")->assertOk()->assertSee('ini (1 kali)');
     }
 
     public function test_number_on_someone_elses_certificate_is_only_information(): void

@@ -1,10 +1,14 @@
 {{-- Reasons behind a verdict, one row per check --}}
 <h3 class="text-lg font-bold text-[#222223] dark:text-[#FEFEFE] mb-3">{{ __('results.checksTitle') }}</h3>
 @forelse($checks as $check)
+  @php
+    $reason = collect($certificate->certificate_type === 'internal' ? ["internal.reason_{$check['key']}_{$check['code']}", "internal.reason_{$check['code']}"] : [])
+        ->first(fn ($key) => Lang::has($key), 'results.reason_' . $check['code']);
+  @endphp
   <div class="flex items-start justify-between gap-4 py-3 border-t border-gray-200 dark:border-gray-700">
     <div>
       <p class="font-medium text-[#222223] dark:text-[#FEFEFE]">{{ __('results.check_' . $check['key']) }}</p>
-      <p class="text-sm text-gray-600 dark:text-gray-300">{{ __($certificate->certificate_type === 'internal' && Lang::has('internal.reason_' . $check['code']) ? 'internal.reason_' . $check['code'] : 'results.reason_' . $check['code']) }}</p>
+      <p class="text-sm text-gray-600 dark:text-gray-300">{{ __($reason) }}</p>
       @if(!empty($check['regions']))
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ __('results.suspiciousText') }} {{ collect($check['regions'])->pluck('text')->unique()->take(5)->map(fn ($text) => '"' . $text . '"')->implode(', ') }}</p>
         @if($certificate->user_id)
