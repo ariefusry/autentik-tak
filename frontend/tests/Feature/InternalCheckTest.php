@@ -76,7 +76,7 @@ class InternalCheckTest extends TestCase
 
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/certificate/verify-internal')
             && str_contains($request->body(), 'Budi Santoso')
-            && substr_count($request->body(), '2022-10-23') === 2);
+            && preg_match_all('/^2022-10-23\r?$/m', $request->body()) === 2);
         $this->get("/cek-internal/hasil/{$certificate->public_token}")->assertOk()
             ->assertSee('Asli')->assertSee('Budi Santoso')->assertSee('NIM tercatat hadir');
 
