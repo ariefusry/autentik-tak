@@ -408,9 +408,17 @@
     "results.reason_nim_not_found": "No NIM was read on the certificate. Not every certificate has one.",
     "results.reason_nim_almost": "The NIM on the certificate differs by one digit. It may be a reading error or someone else's NIM.",
     "results.reason_nim_mismatch": "The NIM on the certificate is not the one entered.",
-    "results.earlierTitle": "Earlier checks of this certificate: :count",
+    "results.earlierTitle": "Earlier checks of this data or file: :count",
     "admin.checkOf": "Check :number of :total",
     "results.check_number": "Certificate number",
     "results.reason_number_reused": "This number is also on someone else's certificate checked earlier. That can be normal when an organiser uses one number for every participant.",
-    "results.checkStatus_info": "Info"
+    "results.checkStatus_info": "Info",
+    "internal.earlierTitle": "Earlier checks of this NIM and event: :count",
+    "results.sameFile": "exact same file",
+    "results.otherFile": "different file",
+    "internal.reason_text_match": "This event's data was found on the certificate.",
+    "internal.reason_text_mismatch": "This event's data was not found on the certificate.",
+    "internal.reason_text_partial": "This event's data only partly matches the certificate text.",
+    "internal.reason_date_mismatch": "The date on the certificate differs from this event's data.",
+    "internal.reason_date_not_given": "This event has no date in the database."
 }

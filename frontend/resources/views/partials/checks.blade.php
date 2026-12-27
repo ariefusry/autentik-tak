@@ -4,7 +4,7 @@
   <div class="flex items-start justify-between gap-4 py-3 border-t border-gray-200 dark:border-gray-700">
     <div>
       <p class="font-medium text-[#222223] dark:text-[#FEFEFE]">{{ __('results.check_' . $check['key']) }}</p>
-      <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('results.reason_' . $check['code']) }}</p>
+      <p class="text-sm text-gray-600 dark:text-gray-300">{{ __($certificate->certificate_type === 'internal' && Lang::has('internal.reason_' . $check['code']) ? 'internal.reason_' . $check['code'] : 'results.reason_' . $check['code']) }}</p>
       @if(!empty($check['regions']))
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ __('results.suspiciousText') }} {{ collect($check['regions'])->pluck('text')->unique()->take(5)->map(fn ($text) => '"' . $text . '"')->implode(', ') }}</p>
         @if($certificate->user_id)
