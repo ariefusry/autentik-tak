@@ -146,6 +146,22 @@ class VerdictTest extends TestCase
         $this->get('/history')->assertOk()->assertSee('Skor semua pemeriksaan: 43%');
     }
 
+    public function test_conclusion_is_shown_at_the_status_and_not_in_the_page_summary(): void
+    {
+        $certificate = $this->certificate(['final_score' => 90, 'verdict' => 'tidak_pasti']);
+        $analysis = $certificate->analysisResults()->create([
+            'checks' => [], 'match_scores' => [], 'analysis_version' => 'v2.0',
+            'verifikasi_ai' => "Simpulan: Nama <b>cocok</b>.\n\nWebinar data.\nSumber: https://a.id",
+        ]);
+        $this->assertSame("Webinar data.\nSumber: https://a.id", $analysis->page_summary);
+        $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")->assertOk()
+            ->assertSee('Nama <b>cocok</b>.')->assertSee('Webinar data.')->assertDontSee('Simpulan: ');
+
+        $analysis->verifikasi_ai = 'Teks lama';
+        $this->assertNull($analysis->conclusion);
+        $this->assertSame('Teks lama', $analysis->page_summary);
+    }
+
     public static function unclearChecks(): array
     {
         $clean = 'Tidak ada kejanggalan yang ditemukan';

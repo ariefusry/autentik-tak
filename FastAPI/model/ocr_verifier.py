@@ -8,12 +8,13 @@ import numpy as np
 
 # Import global model loader
 from model.ocr_loader import processor, model, reader, device
+from model.conclusion import PREFIX, conclude
 from model.font_loader import predict_font
 from model.image_loader import load_image
 from model.llm_helper import summarize_page
 from model.official_page import check_official
 from model.tamper import check_tamper, draw_preview
-from model.verdict import check_nim, evaluate, evaluate_internal, page_text
+from model.verdict import check_nim, evaluate, evaluate_internal, nearest_page, page_text
 from model.web_search import search_event
 
 # Sisi terpanjang saat mencari letak teks. EasyOCR saja memuncak di 5,5 GB pada 2560 (bawaan), 4 GB pada 1920
@@ -248,7 +249,7 @@ def process_certificate(
         official,
     )
 
-    # === 7. Ringkasan LLM dari halaman bukti, tidak mengubah putusan ===
+    # === 7. Simpulan dan ringkasan halaman bukti dari LLM, tidak mengubah putusan ===
     if google_results is None:
         verifikasi_text = "Verifikasi AI tidak tersedia."
     elif not google_results:
@@ -258,6 +259,10 @@ def process_certificate(
     else:
         proof = google_results[result["supporting_results"][0]]
         verifikasi_text = summarize_page(nama_kegiatan, page_text(proof), proof["link"]) or "Verifikasi AI tidak tersedia."
+
+    nearest = nearest_page(google_results, [nama_kegiatan, nama_kegiatan_inggris], penyelenggara, event_dt.date() if event_dt else None)
+    conclusion = conclude(result["verdict"], result["checks"], nearest, penyelenggara)
+    verifikasi_text = f"{PREFIX}{conclusion}\n\n{verifikasi_text}"
 
     by_key = {check["key"]: check for check in result["checks"]}
     match_scores = {

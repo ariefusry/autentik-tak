@@ -123,6 +123,23 @@ def page_text(item):
     return " ".join(item.get(key) or "" for key in ("title", "description", "page"))
 
 
+def match_page(item, event_names, organizer, event_date):
+    """Bagian bukti acara yang dimuat satu halaman."""
+    text = page_text(item)
+    names = [n for n in event_names if len(_normalize(n).replace(" ", "")) >= MIN_TEXT_CHARS]
+    return {
+        "event": any(text_score(text, n) >= TEXT_PASS for n in names),
+        "organizer": check_text("organizer", text, organizer)["status"] == "pass",
+        "month": mentions_month(text, event_date),
+    }
+
+
+def nearest_page(results, event_names, organizer, event_date):
+    """Halaman yang memuat paling banyak bagian bukti, atau None kalau tidak ada hasil."""
+    pages = [{"title": item.get("title"), **match_page(item, event_names, organizer, event_date)} for item in results or []]
+    return max(pages, key=lambda page: (page["organizer"], page["event"] + page["month"]), default=None)
+
+
 def check_event_evidence(results, event_names, organizer, event_date):
     """Bukti acara: satu halaman harus memuat nama acara, penyelenggara, serta bulan dan tahunnya.
 
@@ -133,14 +150,10 @@ def check_event_evidence(results, event_names, organizer, event_date):
     if not results:
         return _check("event_evidence", "unclear", "search_empty"), []
 
-    names = [n for n in event_names if len(_normalize(n).replace(" ", "")) >= MIN_TEXT_CHARS]
-    supporting = []
-    for index, item in enumerate(results):
-        text = page_text(item)
-        same_event = any(text_score(text, n) >= TEXT_PASS for n in names)
-        same_organizer = check_text("organizer", text, organizer)["status"] == "pass"
-        if same_event and same_organizer and mentions_month(text, event_date):
-            supporting.append(index)
+    supporting = [
+        index for index, item in enumerate(results)
+        if all(match_page(item, event_names, organizer, event_date).values())
+    ]
     if supporting:
         return _check("event_evidence", "pass", "evidence_found"), supporting
     return _check("event_evidence", "unclear", "evidence_not_found"), []

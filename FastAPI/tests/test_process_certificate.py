@@ -109,14 +109,15 @@ def test_page_that_proves_the_event_is_summarised_but_not_returned(client, monke
     ]
     monkeypatch.setattr(ocr_verifier, "search_event", lambda *args: pages)
     monkeypatch.setattr(ocr_verifier, "summarize_page", lambda *args: asked.append(args) or "Ringkasan")
+    monkeypatch.setattr("model.conclusion.ask", lambda *args: asked.append(args[1]) or "Semua cocok.")
     send = lambda: client.post(
         "/certificate/verify", data={**FORM, "tanggal_mulai": "2022-10-23"}, files={"berkas": ("a.png", png())}, headers=HEADERS
     ).json()
 
     body = send()
-    assert body["verifikasi_ai"] == "Ringkasan" and body["supporting_results"] == [1]
+    assert body["verifikasi_ai"].startswith("Simpulan: Semua cocok.") and body["verifikasi_ai"].endswith("\n\nRingkasan") and body["supporting_results"] == [1]
     assert all(set(item) == {"title", "link", "description"} for item in body["google_results"])
     assert asked[0][2] == "https://b.id" and "Budi" not in str(asked)
 
     del pages[1]
-    assert "cukup kuat" in send()["verifikasi_ai"] and len(asked) == 1
+    assert "cukup kuat" in send()["verifikasi_ai"] and sum(isinstance(item, tuple) for item in asked) == 1

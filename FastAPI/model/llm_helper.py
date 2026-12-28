@@ -1,4 +1,4 @@
-"""Ringkasan halaman bukti dari LLM (Groq). Hasilnya tidak pernah dipakai untuk putusan."""
+"""Panggilan LLM (Groq) dan ringkasan halaman bukti. Hasilnya tidak pernah dipakai untuk putusan."""
 import json
 import os
 
@@ -52,16 +52,12 @@ def to_text(content, page, link):
     return "\n".join([*lines, f"Sumber: {link}"])
 
 
-def summarize_page(event_name, page, link):
-    """Ringkasan satu halaman bukti, atau None kalau LLM tidak tersedia.
-
-    Nama dan NIM mahasiswa tidak boleh dikirim.
-    """
+def ask(system, data, schema, parse):
+    """Jawaban LLM yang sudah lolos parse, atau None kalau semua model gagal."""
     key = os.getenv("GROQ_API_KEY")
     if not key:
         return None
 
-    page = cut_page(page, event_name)
     models = [
         os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
         os.getenv("GROQ_FALLBACK_MODEL", "openai/gpt-oss-120b"),
@@ -77,18 +73,27 @@ def summarize_page(event_name, page, link):
                     "max_tokens": 2000,
                     "reasoning_effort": "low",
                     "messages": [
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": json.dumps({"acara": event_name, "halaman": page}, ensure_ascii=False)},
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
                     ],
                     "response_format": {
                         "type": "json_schema",
-                        "json_schema": {"name": "page_summary", "strict": True, "schema": SCHEMA},
+                        "json_schema": {"name": "answer", "strict": True, "schema": schema},
                     },
                 },
                 timeout=30,
             )
             response.raise_for_status()
-            return to_text(response.json()["choices"][0]["message"]["content"], page, link)
+            return parse(response.json()["choices"][0]["message"]["content"])
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:
             print(f"LLM {model} gagal: {type(error).__name__}")
     return None
+
+
+def summarize_page(event_name, page, link):
+    """Ringkasan satu halaman bukti, atau None kalau LLM tidak tersedia.
+
+    Nama dan NIM mahasiswa tidak boleh dikirim.
+    """
+    page = cut_page(page, event_name)
+    return ask(SYSTEM_PROMPT, {"acara": event_name, "halaman": page}, SCHEMA, lambda content: to_text(content, page, link))

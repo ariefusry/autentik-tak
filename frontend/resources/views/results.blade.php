@@ -211,7 +211,9 @@
                     <div>
                       <h2 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">{{ __('results.overallStatus') }}</h2>
                       <p class="text-3xl font-extrabold {{ $statusColor }}">{{ $statusLabel }}</p>
-                      @if ($certificate->unclear_note)
+                      @if ($conclusion)
+                        <p class="mt-2 max-w-2xl text-base leading-relaxed text-[#222223] dark:text-[#FEFEFE] break-words">{{ $conclusion }}</p>
+                      @elseif ($certificate->unclear_note)
                         <p class="mt-1 text-lg font-medium text-[#222223] dark:text-[#FEFEFE]">{{ $certificate->unclear_note }}</p>
                       @endif
                     </div>
@@ -731,6 +733,9 @@
       </div>
       <div class="print-section-content">
         <p><strong>Status:</strong> <span class="{{ $status == 'verified' ? 'print-status-verified' : ($status == 'suspicious' ? 'print-status-warning' : 'print-status-error') }}">{{ $statusLabel }}</span></p>
+        @if ($conclusion)
+        <p>{{ $conclusion }}</p>
+        @endif
         @if ($possiblePoints)
         <p><strong>{{ __('results.checkScore') }}:</strong> <span class="print-score">{{ $scorePercent }}% ({{ __('results.checkPoints', ['points' => $points, 'total' => $possiblePoints]) }})</span></p>
         @endif

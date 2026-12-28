@@ -30,4 +30,27 @@ class CertificateAnalysisResult extends Model
     {
         return $this->belongsTo(Certificate::class);
     }
+
+    /**
+     * FastAPI puts the conclusion of all checks before the summary of the event page.
+     */
+    private function splitAiText(): array
+    {
+        $text = (string) $this->verifikasi_ai;
+        if (!str_starts_with($text, 'Simpulan: ')) {
+            return [null, $this->verifikasi_ai];
+        }
+
+        return array_pad(explode("\n\n", substr($text, strlen('Simpulan: ')), 2), 2, null);
+    }
+
+    public function getConclusionAttribute(): ?string
+    {
+        return $this->splitAiText()[0];
+    }
+
+    public function getPageSummaryAttribute(): ?string
+    {
+        return $this->splitAiText()[1];
+    }
 }
