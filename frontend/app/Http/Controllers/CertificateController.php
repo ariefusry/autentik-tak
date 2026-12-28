@@ -79,8 +79,7 @@ class CertificateController extends Controller
         VerifyCertificateJob::dispatch($certificate->id);
 
         return redirect()
-            ->route('certificate.history')
-            ->with('status', 'Certificate uploaded. Verification is in progress.');
+            ->route('result.show', $certificate->id);
     }
 
     public function history()
@@ -99,6 +98,10 @@ class CertificateController extends Controller
 
         if ($certificate->certificate_type === 'internal') {
             return view('internal.result', InternalCheckController::resultData($certificate));
+        }
+
+        if ($certificate->overall_status === 'pending') {
+            return view('progress', compact('certificate'));
         }
 
         $ocr = $certificate->ocrResults()->latest()->first();

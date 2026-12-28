@@ -6,7 +6,9 @@ use App\Jobs\VerifyCertificateJob;
 use App\Models\Certificate;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -120,5 +122,23 @@ class VerdictTest extends TestCase
 
         $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")
             ->assertOk()->assertSee('Dalam Proses Verifikasi')->assertDontSee('Palsu');
+    }
+
+    public function test_external_check_opens_the_progress_page_until_it_is_done(): void
+    {
+        Queue::fake();
+        Storage::fake('r2');
+        $upload = $this->actingAs($this->user)->post('/form', [
+            'nama' => 'Budi', 'penyelenggara' => 'ARTEII', 'nama_kegiatan' => 'Seminar', 'tanggal_kegiatan' => '2024-11-22',
+            'berkas' => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'),
+        ]);
+        $certificate = Certificate::latest('id')->first();
+        $page = "/certificate/result/{$certificate->id}";
+
+        $upload->assertRedirect($page);
+        $this->get($page)->assertOk()->assertSee('id="progress"', false)->assertSee('Sudah berjalan');
+
+        $certificate->update(['final_score' => 60, 'verdict' => 'tidak_pasti']);
+        $this->get($page)->assertOk()->assertDontSee('id="progress"', false)->assertSee('Tidak bisa dipastikan');
     }
 }
