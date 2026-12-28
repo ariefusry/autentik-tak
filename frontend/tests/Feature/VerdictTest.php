@@ -124,6 +124,35 @@ class VerdictTest extends TestCase
             ->assertOk()->assertSee('Dalam Proses Verifikasi')->assertDontSee('Palsu');
     }
 
+    public static function unclearChecks(): array
+    {
+        $clean = 'Tidak ada kejanggalan yang ditemukan';
+        $look = 'Ada yang perlu diperiksa';
+
+        return [
+            'no web proof' => [['event_evidence', 'unclear', 'evidence_not_found'], $clean],
+            'name on a plain picture' => [['tamper', 'unclear', 'tamper_plain_image'], $clean],
+            'covered name' => [['tamper', 'unclear', 'tamper_suspect'], $look],
+            'other name' => [['name', 'fail', 'text_mismatch'], $look],
+            'changed score' => [['official', 'unclear', 'official_detail_mismatch'], $look],
+            'unreadable file' => [['name', 'unclear', 'ocr_empty'], $look],
+        ];
+    }
+
+    #[DataProvider('unclearChecks')]
+    public function test_unclear_result_says_whether_something_looks_wrong(array $check, string $note): void
+    {
+        $checks = array_map(fn ($c) => array_combine(['key', 'status', 'code'], $c), [['date', 'pass', 'date_match'], ['nim', 'skipped', 'nim_not_found'], $check]);
+        $certificate = $this->certificate(['final_score' => 90, 'verdict' => 'tidak_pasti']);
+        $certificate->analysisResults()->create(['checks' => $checks, 'analysis_version' => 'v2.0']);
+
+        foreach (["/certificate/result/{$certificate->id}", '/history'] as $page) {
+            $this->actingAs($this->user)->get($page)->assertOk()->assertSee('Tidak bisa dipastikan')->assertSee($note);
+        }
+        $certificate->update(['verdict' => 'asli']);
+        $this->assertNull($certificate->fresh()->unclear_note);
+    }
+
     public function test_external_form_offers_a_single_date(): void
     {
         $this->actingAs($this->user)->get('/form')->assertOk()->assertSee('id="singleDate"', false)->assertSee('Hanya satu tanggal')

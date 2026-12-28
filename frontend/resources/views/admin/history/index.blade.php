@@ -137,6 +137,7 @@
                       <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-400">
                         {{ $certificate->status_text }}
                       </span>
+                      <span class="block mt-1 text-sm text-gray-700 dark:text-gray-300">{{ $certificate->unclear_note }}</span>
                     @else
                       <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400">
                         {{ $certificate->status_text }}

@@ -211,6 +211,9 @@
                     <div>
                       <h2 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">{{ __('results.overallStatus') }}</h2>
                       <p class="text-3xl font-extrabold {{ $statusColor }}">{{ $statusLabel }}</p>
+                      @if ($certificate->unclear_note)
+                        <p class="mt-1 text-lg font-medium text-[#222223] dark:text-[#FEFEFE]">{{ $certificate->unclear_note }}</p>
+                      @endif
                     </div>
                   </div>
                   <div class="text-center">

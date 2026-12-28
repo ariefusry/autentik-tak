@@ -15,6 +15,9 @@
     <div id="internalResult" class="max-w-2xl mx-auto glass-card-strong rounded-2xl p-8 mb-16">
       <h1 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">{{ __('internal.resultTitle') }}</h1>
       <p role="status" class="text-3xl font-extrabold {{ $color }}">{{ $certificate->status_text }}</p>
+      @if ($certificate->unclear_note)
+        <p class="mt-1 text-lg font-medium text-[#222223] dark:text-[#FEFEFE]">{{ $certificate->unclear_note }}</p>
+      @endif
 
       @if ($status === 'pending')
         @include('partials.progress')
