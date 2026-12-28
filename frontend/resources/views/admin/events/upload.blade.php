@@ -141,7 +141,7 @@
           <div class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
             <!-- Event Date (Single Day) -->
             <div id="singleDateWrapper">
-              <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              <label for="eventDate" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                 {{ __('admin.eventDate') }} <span class="text-red-500" id="singleDateRequired">*</span>
               </label>
               <input 
@@ -155,7 +155,7 @@
 
             <!-- Start Date (Multi Day) -->
             <div id="startDateWrapper">
-              <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              <label for="startDate" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                 {{ __('admin.startDate') }} <span class="text-red-500" id="startDateRequired">*</span>
               </label>
               <input 
@@ -170,13 +170,14 @@
 
             <!-- End Date (Multi Day) -->
             <div id="endDateWrapper">
-              <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              <label for="endDate" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                 {{ __('admin.endDate') }} <span class="text-red-500" id="endDateRequired">*</span>
               </label>
               <input 
                 type="date" 
                 name="end_date" 
                 id="endDate"
+                data-after="startDate"
                 value="{{ old('end_date') }}"
                 class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled

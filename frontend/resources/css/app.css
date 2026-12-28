@@ -1620,3 +1620,252 @@ body:not(.splash-active) .hero-btn {
 .hero-typewriter {
     display: inline;
 }
+
+/* Own dropdowns and calendars (resources/js/pickers.js) */
+.picker-wrap {
+    position: relative;
+}
+
+.picker-native {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.picker-button,
+.picker-date {
+    padding-right: 2.75rem;
+    cursor: pointer;
+    background-repeat: no-repeat !important;
+    background-position: right 0.9rem center !important;
+    background-size: 1.1rem !important;
+}
+
+.picker-button {
+    display: flex;
+    min-width: 11rem;
+    text-align: left;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+
+.picker-date {
+    caret-color: transparent;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E") !important;
+}
+
+.picker-date.has-value,
+.picker-date.has-value::selection {
+    color: transparent !important;
+    background-color: transparent;
+}
+
+.picker-button:disabled,
+.picker-date:disabled {
+    cursor: not-allowed;
+}
+
+.picker-date-text {
+    position: absolute;
+    inset: 0 2.75rem 0 1rem;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.picker-empty,
+.picker-date::placeholder {
+    color: #5b6270;
+    opacity: 1;
+}
+
+.dark .picker-empty,
+.dark .picker-date::placeholder {
+    color: #c3c7cf;
+}
+
+.picker-invalid {
+    border-color: #ef4444 !important;
+}
+
+.picker-error {
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+    color: #b91c1c;
+}
+
+.dark .picker-error {
+    color: #fca5a5;
+}
+
+.picker-panel {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    max-width: calc(100vw - 1rem);
+    overflow-y: auto;
+    padding: 0.5rem;
+    border: 1px solid rgba(34, 34, 35, 0.15);
+    border-radius: 0.75rem;
+    background: #fefefe;
+    color: #222223;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+.dark .picker-panel {
+    border-color: rgba(255, 255, 255, 0.2);
+    background: #2b2b2d;
+    color: #fefefe;
+}
+
+.picker-search {
+    position: sticky;
+    top: 0;
+    width: 100%;
+    margin-bottom: 0.5rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 0.5rem;
+    background: #fefefe !important;
+}
+
+.dark .picker-search {
+    background: #222223 !important;
+}
+
+.picker-list {
+    max-height: 17rem;
+    overflow-y: auto;
+}
+
+.picker-option,
+.picker-none {
+    padding: 0.65rem 0.75rem;
+    border-radius: 0.5rem;
+    overflow-wrap: anywhere;
+}
+
+.picker-option {
+    cursor: pointer;
+}
+
+.picker-option:hover,
+.picker-option.is-active {
+    background: rgba(182, 42, 45, 0.12);
+}
+
+.dark .picker-option:hover,
+.dark .picker-option.is-active {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.picker-option[aria-selected="true"] {
+    font-weight: 600;
+    color: #b62a2d;
+}
+
+.dark .picker-option[aria-selected="true"] {
+    color: #fca5a5;
+}
+
+.picker-calendar {
+    width: 20rem;
+}
+
+.picker-head,
+.picker-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.picker-title {
+    flex: 1;
+    text-align: center;
+    font-weight: 600;
+}
+
+.picker-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    margin: 0.25rem 0;
+}
+
+.picker-weekday {
+    padding: 0.4rem 0;
+    text-align: center;
+    font-size: 0.75rem;
+}
+
+.picker-day,
+.picker-nav {
+    min-width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.picker-nav {
+    font-size: 1.25rem;
+}
+
+.picker-day:hover:not(:disabled),
+.picker-nav:hover,
+.picker-link:hover:not(:disabled) {
+    background: rgba(182, 42, 45, 0.12);
+}
+
+.dark .picker-day:hover:not(:disabled),
+.dark .picker-nav:hover,
+.dark .picker-link:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.picker-day.is-other {
+    opacity: 0.6;
+}
+
+.picker-day.is-today {
+    box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.picker-day[aria-pressed="true"],
+.dark .picker-day[aria-pressed="true"] {
+    background: #b62a2d !important;
+    color: #fefefe;
+    font-weight: 600;
+    opacity: 1;
+}
+
+.picker-day:disabled,
+.picker-link:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.picker-link {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    color: #b62a2d;
+    cursor: pointer;
+}
+
+.dark .picker-link {
+    color: #fca5a5;
+}
+
+.picker-button:focus-visible,
+.picker-date:focus-visible,
+.picker-panel button:focus-visible {
+    outline: 2px solid #b62a2d;
+    outline-offset: 1px;
+}
+
+.dark .picker-button:focus-visible,
+.dark .picker-date:focus-visible,
+.dark .picker-panel button:focus-visible {
+    outline-color: #fca5a5;
+}
