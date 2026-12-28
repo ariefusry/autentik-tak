@@ -33,6 +33,8 @@ MIN_NOISE = float(os.getenv("TAMPER_MIN_NOISE", "0.05"))
 SHADE_GAP = float(os.getenv("TAMPER_SHADE_GAP", "1.5"))
 # Di bawah selisih ini dua latar dianggap satu warna.
 CONTINUES = 0.75
+# Di antara huruf yang rapat hanya ada tepi huruf yang buram, bukan latar.
+MIN_CORE_SHARE = 0.08
 # Bagian latar di sekitar nama yang warnanya sama persis (beda paling banyak 1).
 PLAIN_SHARE = float(os.getenv("TAMPER_PLAIN_SHARE", "0.98"))
 
@@ -93,21 +95,36 @@ def _shade_gap(gray, image, box):
     colors = image[window].astype(np.float32)
     x0, x1, y0, y1 = x0 - pad - left, x1 + pad - left, y0 - pad - top, y1 + pad - top
     ys, xs = np.mgrid[0:area.shape[0], 0:area.shape[1]]
-    across, along = (xs >= x0) & (xs < x1), (ys >= y0) & (ys < y1)
+    across = (xs >= x0) & (xs < x1)
 
     def shade(mask):
         # Median dan rata-rata harus sepakat, supaya bercak JPEG di sekitar huruf tidak ikut terhitung
         pixels = colors[mask & ~ink]
         return np.concatenate([np.median(pixels, axis=0), pixels.mean(axis=0)]) if len(pixels) >= MIN_PIXELS else None
 
-    inside = across & along
-    inner = shade(inside)
-    # Tepi timpaan dilewati karena batasnya bisa lebih lebar dari kotak teks
-    sides = (across & (ys < y0 - skip), across & (ys >= y1 + skip), along & (xs < x0 - skip), along & (xs >= x1 + skip))
-    outer = [color for color in map(shade, sides) if color is not None]
-    if inner is None or len(outer) < 3:
+    third = (x1 - x0) / 3
+    # Kotak penutup bisa lebih sempit dari kotak teks, jadi bagian yang lebih dalam diukur juga
+    found = 0.0
+    for inset in (0, pad + max(2, int(0.15 * height))):
+        level = (ys >= y0 + inset) & (ys < y1 - inset)
+        inside = level & (xs >= x0 + inset) & (xs < x1 - inset)
+        if inset and (inside & ~ink).sum() < MIN_CORE_SHARE * inside.sum():
+            continue
+        # Tepi timpaan dilewati karena batasnya bisa lebih lebar dari kotak teks
+        sides = (across & (ys < y0 - skip), across & (ys >= y1 + skip), level & (xs < x0 - skip), level & (xs >= x1 + skip))
+        outer = [color for color in map(shade, sides) if color is not None]
+        thirds = [shade(inside & (xs >= x0 + i * third) & (xs < x0 + (i + 1) * third)) for i in range(3)]
+        if inset and any(part is None for part in thirds):
+            continue
+        found = max(found, _even_gap([shade(inside), *thirds], outer))
+    return found
+
+
+def _even_gap(inner, outer):
+    """inner: warna seluruh bagian dalam, lalu sepertiga kiri, tengah, dan kanannya."""
+    if inner[0] is None or len(outer) < 3:
         return 0.0
-    gaps = inner - np.array(outer)
+    gaps = inner[0] - np.array(outer)
     # Teks pengganti sering lebih pendek dari kotak penutupnya. Satu ujung yang warnanya
     # sama dengan latar teks berarti kotaknya masih berlanjut ke sana.
     if len(outer) == 4:
@@ -120,9 +137,7 @@ def _shade_gap(gray, image, box):
     gap = (np.abs(gaps).min(axis=0) * same_direction).reshape(2, 3).min(axis=0).max()
 
     # Latar timpaan seragam dari kiri ke kanan, gradasi dari desain asli tidak
-    third = (x1 - x0) / 3
-    parts = [shade(inside & (xs >= x0 + i * third) & (xs < x0 + (i + 1) * third)) for i in range(3)]
-    parts = [part for part in parts if part is not None]
+    parts = [part for part in inner[1:] if part is not None]
     if parts and np.ptp(parts, axis=0).max() > gap / 2 + 0.5:
         return 0.0
     return float(gap)
