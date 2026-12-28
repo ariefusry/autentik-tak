@@ -3,7 +3,7 @@
     python -m evaluation.run ocr
     python -m evaluation.run ocr --certificates FOLDER    PDF asli yang punya lapisan teks sebagai kunci jawaban
     python -m evaluation.run font
-    python -m evaluation.run tamper [--certificates FOLDER]
+    python -m evaluation.run tamper [--certificates FOLDER --owner NAMA]
 
 Yang dicetak dan disimpan ke evaluation/results.json hanya angka, tanpa isi sertifikat.
 """
@@ -42,7 +42,7 @@ def text_layer(data):
     return pdfium.PdfDocument(data)[0].get_textpage().get_text_range()
 
 
-def evaluate_ocr(folder):
+def evaluate_ocr(folder, _):
     from model.ocr_loader import read_texts
 
     groups = {"fiktif, kiriman chat": []}
@@ -78,7 +78,7 @@ def evaluate_ocr(folder):
     return result
 
 
-def evaluate_font(_):
+def evaluate_font(*_):
     """Setiap font menulis empat nama. Font sama harus dianggap sama, font lain harus dianggap beda."""
     import base64
 
@@ -106,7 +106,7 @@ def evaluate_font(_):
     }
 
 
-def evaluate_tamper(folder):
+def evaluate_tamper(folder, owner):
     """"ditandai" berarti nama ditandai (putusan Palsu). "tertahan" berarti putusannya tidak bisa Asli."""
     from model.ocr_loader import read_texts
     from model.tamper import check_tamper
@@ -124,8 +124,10 @@ def evaluate_tamper(folder):
             for picture in (version, as_chat_photo(version)):
                 codes.setdefault(group, Counter())[check(picture, name)] += 1
     for data in genuine(folder):
-        # Tanpa nama, semua teks diperiksa
-        codes.setdefault("asli milik sendiri", Counter())[check(load_image(data), None, data)] += 1
+        # Sebagian tanda hanya dicari di nama, jadi tanpa --owner salah tuduhnya tidak semua terlihat
+        image = load_image(data)
+        codes.setdefault("asli milik sendiri", Counter())[check(image, owner, data)] += 1
+        codes.setdefault("asli milik sendiri, kiriman chat", Counter())[check(as_chat_photo(image), owner)] += 1
     return {group: {"gambar": count.total(), **dict(count)} for group, count in codes.items()}
 
 
@@ -133,8 +135,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("part", choices=["ocr", "font", "tamper"])
     parser.add_argument("--certificates", help="folder sertifikat asli, tidak ikut disimpan")
+    parser.add_argument("--owner", help="nama di sertifikat asli, tidak ikut disimpan")
     arguments = parser.parse_args()
-    result = {"ocr": evaluate_ocr, "font": evaluate_font, "tamper": evaluate_tamper}[arguments.part](arguments.certificates)
+    result = {"ocr": evaluate_ocr, "font": evaluate_font, "tamper": evaluate_tamper}[arguments.part](arguments.certificates, arguments.owner)
     saved = json.loads(RESULTS.read_text(encoding="utf-8")) if RESULTS.exists() else {}
     saved[arguments.part] = {"tanggal": date.today().isoformat(), "hasil": result}
     RESULTS.write_text(json.dumps(saved, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

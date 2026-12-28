@@ -56,7 +56,7 @@ Diukur pada 29 Desember 2026. Cara mengulangnya ada di [FastAPI/evaluation](Fast
 | PDF yang sama setelah dikecilkan seperti kiriman chat | 99,8% |
 | Berkas asli yang salah ditandai sebagai suntingan | 0 dari 16 |
 | Nama palsu yang ditandai, ditutup kotak putih | 18 dari 20 |
-| Nama palsu yang ditandai, ditutup salinan latar | 3 dari 20 |
+| Nama palsu yang lolos cek gambar, ditutup salinan latar | 9 dari 20 |
 
 Berkas aslinya milik satu orang dan sertifikat palsunya dibuat khusus untuk uji ini, jadi angka di lapangan bisa
 berbeda. Suntingan yang rapi masih bisa lolos.

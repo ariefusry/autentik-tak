@@ -20,4 +20,8 @@ Setelah huruf O di dalam angka diperbaiki, RapidOCR membaca semua angka dengan b
 
 - Delapan PDF itu milik satu orang, jadi belum mewakili semua desain sertifikat.
 - Sertifikat fiktif lebih mudah dibaca daripada foto sungguhan.
-- Cek timpaan masih melewatkan nama yang ditutup dengan salinan latar (13 dari 20 gambar).
+- Cek timpaan masih melewatkan nama yang ditutup dengan salinan latar (9 dari 20 gambar).
+  Dari 11 sisanya, 3 ditandai Palsu dan 8 ditahan sebagai "Tidak bisa dipastikan".
+- Dari 16 berkas asli tidak ada yang ditandai Palsu. Setelah dikecilkan seperti kiriman chat, 1 ditahan karena kata
+  selain nama dianggap mencurigakan.
+- Cek timpaan perlu dijalankan dengan `--owner`, karena sebagian tanda hanya dicari di nama.
