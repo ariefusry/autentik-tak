@@ -42,7 +42,7 @@
 <div class="min-h-screen pt-24 pb-0 relative overflow-hidden bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
   @include('components.animated-background', ['showWatermark' => false])
 
-  <div class="max-w-7xl mx-auto px-4 md:px-6 relative z-10">
+  <div class="max-w-7xl mx-auto px-4 md:px-32 min-[92.5rem]:px-6 relative z-10">
     <div class="mb-8">
       <div class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 mb-4">
         @if(isset($isAdmin) && $isAdmin)
