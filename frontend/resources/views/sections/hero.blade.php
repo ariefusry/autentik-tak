@@ -10,7 +10,7 @@
         </p>
       </div>
 
-      <div class="flex flex-col sm:flex-row gap-4">
+      <div class="flex flex-col sm:flex-row sm:flex-wrap gap-4">
         @auth
         <a id="hero-btn-1" href="/form" class="hero-btn group px-8 py-4 bg-[#222223] dark:bg-[#B62A2D] text-white rounded-lg font-semibold text-lg flex items-center justify-center gap-2 hover:bg-[#333334] dark:hover:bg-[#9a2426] transform hover:scale-105 transition-all duration-300 shadow-lg hover:shadow-xl relative overflow-hidden">
           <span class="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700"></span>
@@ -24,10 +24,11 @@
           <i data-lucide="arrow-right" class="transition-transform group-hover:translate-x-1" style="width:20px;height:20px"></i>
         </a>
         @endauth
-        <a href="{{ route('internal.create') }}" class="hero-btn px-8 py-4 bg-white/60 dark:bg-[#222223]/60 backdrop-blur-sm hover:bg-white/80 dark:hover:bg-[#222223]/80 border-2 border-[#222223]/20 dark:border-[#FEFEFE]/20 hover:border-[#222223] dark:hover:border-[#FEFEFE] text-[#222223] dark:text-[#FEFEFE] rounded-lg font-semibold text-lg transform hover:scale-105 transition-all duration-300">
+        <a href="{{ route('internal.create') }}" class="hero-btn px-8 py-4 bg-white/60 dark:bg-[#222223]/60 backdrop-blur-sm hover:bg-white/80 dark:hover:bg-[#222223]/80 border-2 border-[#222223]/20 dark:border-[#FEFEFE]/20 hover:border-[#222223] dark:hover:border-[#FEFEFE] text-[#222223] dark:text-[#FEFEFE] rounded-lg font-semibold text-lg text-center flex flex-col items-center justify-center transform hover:scale-105 transition-all duration-300">
           {{ __('internal.title') }}
+          <span class="text-sm font-normal">{{ __('hero.internalNote') }}</span>
         </a>
-        <a id="hero-btn-2" href="/#process-section" data-scroll-process class="hero-btn px-8 py-4 bg-white/60 dark:bg-[#222223]/60 backdrop-blur-sm hover:bg-white/80 dark:hover:bg-[#222223]/80 border-2 border-[#222223]/20 dark:border-[#FEFEFE]/20 hover:border-[#222223] dark:hover:border-[#FEFEFE] text-[#222223] dark:text-[#FEFEFE] rounded-lg font-semibold text-lg transform hover:scale-105 transition-all duration-300">
+        <a id="hero-btn-2" href="/#process-section" data-scroll-process class="hero-btn px-8 py-4 bg-white/60 dark:bg-[#222223]/60 backdrop-blur-sm hover:bg-white/80 dark:hover:bg-[#222223]/80 border-2 border-[#222223]/20 dark:border-[#FEFEFE]/20 hover:border-[#222223] dark:hover:border-[#FEFEFE] text-[#222223] dark:text-[#FEFEFE] rounded-lg font-semibold text-lg text-center flex flex-col items-center justify-center transform hover:scale-105 transition-all duration-300">
           {{ __('hero.ctaSecondary') }}
         </a>
       </div>
