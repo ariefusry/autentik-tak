@@ -54,7 +54,8 @@
         "gambar": 20,
         "tamper_plain_image": 4,
         "tamper_name": 3,
-        "tamper_none": 13
+        "tamper_none": 9,
+        "tamper_suspect": 4
       },
       "nama diganti, hapus pintar": {
         "gambar": 20,
@@ -65,8 +66,16 @@
       },
       "asli milik sendiri": {
         "gambar": 16,
-        "tamper_none": 12,
-        "tamper_not_testable": 4
+        "tamper_none": 9,
+        "tamper_not_testable": 4,
+        "tamper_plain_image": 3
+      },
+      "asli milik sendiri, kiriman chat": {
+        "gambar": 16,
+        "tamper_none": 5,
+        "tamper_plain_image": 8,
+        "tamper_not_testable": 2,
+        "tamper_suspect": 1
       }
     }
   }

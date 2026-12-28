@@ -92,7 +92,7 @@
     "ai.ocrChat": "Reading the same PDFs, shrunk as if sent by chat",
     "ai.genuine": "Genuine files wrongly marked as edited",
     "ai.whiteBox": "Forged names marked, covered with a white box",
-    "ai.copied": "Forged names marked, covered with a copy of the background",
+    "ai.copied": "Forged names that pass the image check, covered with a copy of the background",
     "ai.sameFont": "Pairs in the same font that were recognised",
     "ai.otherFont": "Pairs in different fonts wrongly taken as the same",
     "ai.limits": "Measured on 29 December 2026. The genuine files belong to one person and the forgeries were made for this test, so results in practice can differ. A careful forgery can still get through.",

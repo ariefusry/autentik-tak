@@ -243,3 +243,54 @@ def test_plain_picture_rule_can_be_turned_off(monkeypatch):
 
 def test_text_on_top_of_a_plate_is_a_normal_pdf():
     assert find_covered_text(text_pdf(plate_first=True)) == []
+
+
+def copy_background(image, item, shift):
+    """Menutup teks dengan latar kosong dari tempat lain, lalu menulisnya lagi."""
+    image = image.copy()
+    x0, y0, x1, y1 = item[1]
+    rows = slice(y0 - 12, y1 + 12), slice(y0 - 12 + shift, y1 + 12 + shift)
+    image[rows[0], x0 - 12:x1 + 12] = image[rows[1], x0 - 12:x1 + 12]
+    write(image, item)
+    return image
+
+
+def shaded(line=False):
+    """Latar yang makin gelap ke bawah."""
+    fade = np.linspace(0, 60, 800)[:, None, None]
+    image = np.clip(np.array(PAPER) - np.broadcast_to(fade, (800, 1200, 1)), 0, 255).astype(np.uint8)
+    if line:
+        image[255:345] = np.clip(image[255:345].astype(int) - 9, 0, 255).astype(np.uint8)
+    write(image, NAME)
+    write(image, EVENT)
+    return image
+
+
+@pytest.mark.parametrize("image", [certificate(3.0), shaded()])
+def test_copied_background_behind_the_name_is_found(image):
+    forged = copy_background(image, NAME, 330)
+    assert not tamper.find_pasted_name(image, [NAME, EVENT], NAME[0])
+    assert [region["text"] for region in tamper.find_pasted_name(forged, [NAME, EVENT], NAME[0])] == [NAME[0]]
+
+
+def test_copied_background_alone_is_not_called_forged():
+    result = check_tamper(b"", copy_background(certificate(3.0), NAME, 330), [NAME, EVENT], NAME[0])
+    assert (result["status"], result["code"]) == ("unclear", "tamper_suspect")
+
+
+def test_copied_background_is_only_looked_for_at_the_name():
+    forged = copy_background(certificate(3.0), EVENT, 200)
+    assert check_tamper(b"", forged, [NAME, EVENT], NAME[0])["code"] == "tamper_none"
+
+
+def test_ribbon_across_the_page_is_not_a_seam():
+    image = shaded(line=True)
+    assert not tamper.find_pasted_name(image, [NAME, EVENT], NAME[0])
+
+
+def test_repeating_pattern_is_not_a_copy():
+    tile = np.random.default_rng(3).normal(0, 8, (40, 40, 1))
+    image = np.clip(np.array(PAPER) + np.tile(tile, (20, 30, 1)), 0, 255).astype(np.uint8)
+    write(image, NAME)
+    write(image, EVENT)
+    assert not tamper.find_pasted_name(image, [NAME, EVENT], NAME[0])

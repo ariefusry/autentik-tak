@@ -17,7 +17,7 @@
       'ocrChat' => __('ai.wordsRight', ['percent' => app()->getLocale() === 'id' ? '99,8' : '99.8']),
       'genuine' => __('ai.outOf', ['count' => 0, 'total' => 16]),
       'whiteBox' => __('ai.outOf', ['count' => 18, 'total' => 20]),
-      'copied' => __('ai.outOf', ['count' => 3, 'total' => 20]),
+      'copied' => __('ai.outOf', ['count' => 9, 'total' => 20]),
       'sameFont' => '100%',
       'otherFont' => '10%',
   ];

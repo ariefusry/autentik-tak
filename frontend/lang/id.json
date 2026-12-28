@@ -92,7 +92,7 @@
     "ai.ocrChat": "Membaca PDF yang sama setelah dikecilkan seperti kiriman chat",
     "ai.genuine": "Berkas asli yang salah ditandai sebagai suntingan",
     "ai.whiteBox": "Nama palsu yang ditandai, ditutup kotak putih",
-    "ai.copied": "Nama palsu yang ditandai, ditutup salinan latar",
+    "ai.copied": "Nama palsu yang lolos cek gambar, ditutup salinan latar",
     "ai.sameFont": "Pasangan teks dengan font sama yang dikenali",
     "ai.otherFont": "Pasangan teks dengan font berbeda yang salah dianggap sama",
     "ai.limits": "Diukur pada 29 Desember 2026. Berkas aslinya milik satu orang, dan sertifikat palsunya dibuat khusus untuk uji ini, jadi angka di lapangan bisa berbeda. Suntingan yang rapi masih bisa lolos.",
