@@ -79,6 +79,45 @@ def test_color_plate_of_the_design_is_not_tampering():
     assert check(cover(certificate(), NAME, color=(180, 200, 240)))["status"] == "pass"
 
 
+WHITE = (255, 255, 255)
+
+
+def marked(image, texts=(NAME, EVENT)):
+    return [region["text"] for region in check_tamper(b"", image, list(texts), NAME[0], listed=True)["regions"]]
+
+
+@pytest.mark.parametrize("quality", [None, 80])
+def test_clearly_visible_cover_on_the_name_alone_is_suspect(quality):
+    assert marked(saved(cover(certificate(), NAME, WHITE), quality)) == ["Rina Wulandari"]
+
+
+@pytest.mark.parametrize("quality", [None, 80])
+def test_visible_cover_shorter_than_the_new_name_is_suspect(quality):
+    image = certificate()
+    x0, y0, x1, y1 = NAME[1]
+    cv2.rectangle(image, (x0 - 12, y0 - 12), (x0 + 330, y1 + 12), WHITE, -1)
+    write(image, NAME)
+    assert marked(saved(image, quality)) == ["Rina Wulandari"]
+
+
+def test_plates_behind_other_texts_too_are_the_design():
+    assert marked(cover(cover(certificate(), NAME, WHITE), EVENT, WHITE)) == []
+
+
+def test_plate_behind_another_text_only_is_the_design():
+    assert marked(cover(certificate(), EVENT, WHITE)) == []
+
+
+@pytest.mark.parametrize("thickness, scale, left, top, width", [(1, 0.8, 303, 608, 300), (2, 0.9, 302, 608, 343), (2, 1, 304, 608, 381)])
+def test_dots_hidden_behind_the_letters_are_not_tampering(thickness, scale, left, top, width):
+    image = certificate(texture=0)
+    ys, xs = np.mgrid[0:800, 0:1200]
+    image[(xs % 14 < 2) & (ys % 14 < 2)] -= 13
+    text = "Bandung, 27 Oktober 2022"
+    cv2.putText(image, text, (left, top + 25), cv2.FONT_HERSHEY_SIMPLEX, scale, (30, 30, 30), thickness, cv2.LINE_AA)
+    assert marked(image, [(text, (left, top, left + width, top + 30))]) == []
+
+
 def test_plain_background_is_reported_as_not_testable():
     assert check(cover(certificate(texture=0), NAME))["code"] == "tamper_not_testable"
 
@@ -171,7 +210,8 @@ def test_name_in_a_plain_picture_cannot_be_trusted(quality):
 
 
 def test_plain_picture_is_fine_when_the_name_comes_from_the_attendance_list():
-    assert code_for(certificate(texture=0), name=None) == "tamper_not_testable"
+    result = check_tamper(b"", certificate(texture=0), [NAME, EVENT], NAME[0], listed=True)
+    assert result["code"] == "tamper_not_testable"
 
 
 def test_plain_pdf_is_fine_when_the_name_is_real_text():
