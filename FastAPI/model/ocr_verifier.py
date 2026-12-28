@@ -14,6 +14,7 @@ from model.font_loader import predict_font
 from model.image_loader import load_image
 from model.llm_helper import summarize_page
 from model.official_page import check_official
+from model.font_signature import add_font_signatures
 from model.text_evidence import add_boxes, add_evidence, page_image
 from model.tamper import check_tamper, draw_preview
 from model.verdict import check_nim, evaluate, evaluate_internal, nearest_page, page_text, printed_name
@@ -216,7 +217,7 @@ def read_certificate(file_data, penyelenggara, targets, listed=False):
         if item["ocr_confidence"] >= 0.3
     ], targets["nama"], listed or bool(official and official["status"] == "pass"))
 
-    return final_output, final_texts, font_results, official, tamper, draw_preview(img, tamper["regions"]), page_image(img)
+    return final_output, final_texts, font_results, official, tamper, draw_preview(img, tamper["regions"]), img
 
 
 def process_certificate(
@@ -230,7 +231,7 @@ def process_certificate(
     file_data
 ):
     event_dt = parse_date(tanggal_selesai) or parse_date(tanggal_mulai)
-    final_output, final_texts, font_results, official, tamper, tamper_preview, page = read_certificate(file_data, penyelenggara, {
+    final_output, final_texts, font_results, official, tamper, tamper_preview, image = read_certificate(file_data, penyelenggara, {
         "nama": nama,
         "nama_kegiatan": nama_kegiatan,
         "penyelenggara": penyelenggara,
@@ -272,6 +273,7 @@ def process_certificate(
     verifikasi_text = f"{PREFIX}{conclusion}\n\n{verifikasi_text}"
 
     add_evidence(result["checks"], final_texts, nama, event_names, organizers, event_date)
+    add_font_signatures(result["checks"], image)
     info = check_file_info(file_data, event_date)
     if info:
         result["checks"].append(info)
@@ -288,7 +290,7 @@ def process_certificate(
         "verdict": result["verdict"],
         "checks": result["checks"],
         "tamper_preview": tamper_preview,
-        "page_image": page,
+        "page_image": page_image(image),
         "supporting_results": result["supporting_results"],
         "match_scores": match_scores,
         "verifikasi_ai": verifikasi_text,

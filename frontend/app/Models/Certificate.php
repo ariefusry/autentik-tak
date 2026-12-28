@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class Certificate extends Model
 {
@@ -73,12 +74,58 @@ class Certificate extends Model
                 $query->where(fn ($same) => $same->where('event_id', $this->event_id)->where('nim', $this->nim));
             } else {
                 $query->where(fn ($same) => $same->where('certificate_type', 'external')
-                    ->where('nama', $this->nama)->where('nama_kegiatan', $this->nama_kegiatan));
+                    ->where('nama', $this->nama)->whereIn('nama_kegiatan', $this->eventNameVariants()));
             }
             if ($this->file_hash) {
                 $query->orWhere('file_hash', $this->file_hash);
             }
         });
+    }
+
+    /**
+     * Other spellings of this event name in earlier checks, such as a typo or other punctuation.
+     */
+    private function eventNameVariants(): array
+    {
+        return static::where('certificate_type', 'external')->distinct()->pluck('nama_kegiatan')
+            ->filter(fn ($name) => self::sameEventName($name, $this->nama_kegiatan))
+            ->push($this->nama_kegiatan)->all();
+    }
+
+    /**
+     * Long words may differ by a typo. Short words and words with a digit must be equal,
+     * so "Batch 1" and "Batch 2", or "Level A" and "Level B", stay different events.
+     */
+    public static function sameEventName(?string $first, ?string $second): bool
+    {
+        [$a, $b] = array_map(
+            fn ($name) => preg_split('/[^a-z0-9]+/', Str::lower(Str::ascii($name ?? '')), -1, PREG_SPLIT_NO_EMPTY),
+            [$first, $second]
+        );
+        if (implode('', $a) === implode('', $b)) {
+            return $a !== [];
+        }
+        if (count($a) !== count($b)) {
+            return false;
+        }
+        foreach ($a as $i => $word) {
+            $length = min(strlen($word), strlen($b[$i]));
+            $typos = $length < 5 || preg_match('/\d/', $word . $b[$i]) ? 0 : ($length < 9 ? 1 : 2);
+            // Two swapped letters count as one typo
+            if (levenshtein($word, $b[$i]) > $typos && !($typos && self::lettersSwapped($word, $b[$i]))) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function lettersSwapped(string $a, string $b): bool
+    {
+        $at = strspn($a ^ $b, "\0");
+
+        return strlen($a) === strlen($b) && substr($a, $at + 2) === substr($b, $at + 2)
+            && $a[$at] === $b[$at + 1] && $a[$at + 1] === $b[$at];
     }
 
     /**
@@ -95,6 +142,62 @@ class Certificate extends Model
             ->when($this->id, fn ($query) => $query->where('id', '<', $this->id))
             ->when(!$viewer->isAdmin(), fn ($query) => $query->where('user_id', $viewer->id))
             ->latest('id')->get();
+    }
+
+    /**
+     * Compares the font of each text with earlier "asli" certificates of the same event.
+     * Information only: it does not change the verdict or the score.
+     */
+    public function fontComparison(array $checks): array
+    {
+        $signatures = array_filter(array_column($checks, 'font_signature', 'key'));
+        $earlier = static::where('certificate_type', 'external')
+            ->whereIn('nama_kegiatan', $this->eventNameVariants())
+            ->where('verdict', 'asli')
+            ->where('id', '<', $this->id)
+            ->when($this->file_hash, fn ($query) => $query->where(fn ($other) => $other->whereNull('file_hash')->orWhere('file_hash', '!=', $this->file_hash)))
+            ->with('analysisResults')
+            ->latest('id')->take(20)->get()
+            // The same file checked twice counts once
+            ->unique(fn ($other) => $other->file_hash ?? $other->id)
+            ->map(fn ($other) => array_filter(array_column($other->analysisResults->sortByDesc('id')->first()->checks ?? [], 'font_signature', 'key')))
+            ->filter();
+
+        $fields = [];
+        foreach ($checks as $check) {
+            if (empty($check['found'])) {
+                continue;
+            }
+            $others = $earlier->pluck($check['key'])->filter();
+            $mine = $signatures[$check['key']] ?? null;
+            $same = $mine ? $others->filter(fn ($other) => self::fontSimilarity($mine, $other) >= config('services.fonts.match'))->count() : 0;
+            $fields[$check['key']] = [
+                'status' => !$mine || $others->isEmpty() ? 'unclear' : ($same ? 'same' : 'different'),
+                'same' => $same,
+                'total' => $others->count(),
+            ];
+        }
+
+        return ['certificates' => $earlier->count(), 'fields' => $fields];
+    }
+
+    /**
+     * Cosine similarity of two signatures from FastAPI/model/font_signature.py.
+     */
+    private static function fontSimilarity(string $first, string $second): float
+    {
+        [$a, $b] = [array_values(unpack('c*', base64_decode($first))), array_values(unpack('c*', base64_decode($second)))];
+        if (count($a) !== count($b)) {
+            return 0;
+        }
+        $dot = $lengthA = $lengthB = 0;
+        foreach ($a as $i => $value) {
+            $dot += $value * $b[$i];
+            $lengthA += $value ** 2;
+            $lengthB += $b[$i] ** 2;
+        }
+
+        return $lengthA && $lengthB ? $dot / sqrt($lengthA * $lengthB) : 0;
     }
 
     /**

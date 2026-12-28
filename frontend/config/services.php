@@ -40,4 +40,10 @@ return [
         'token' => env('FASTAPI_TOKEN'),
     ],
 
+    // Similarity from which two texts count as the same font. In a test with 20 fonts,
+    // 0.7 accepted every pair in the same font and 3% of the pairs in different fonts.
+    'fonts' => [
+        'match' => (float) env('FONT_MATCH', 0.7),
+    ],
+
 ];

@@ -207,10 +207,94 @@ class VerdictTest extends TestCase
         $page = "/certificate/{$certificate->id}/page";
         $this->get($page)->assertRedirect('/login');
         $response = $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")->assertOk()
-            ->assertSeeInOrder(['Isian Anda:', 'Budi Santoso', 'Potongan sertifikat: BUDI SANTOSO', 'Tidak ada teks yang mirip di sertifikat.', 'OCR &amp; Font', 'Potongan sertifikat: BUDI SANTOSO'], false);
-        $this->assertSame(4, substr_count($response->getContent(), $page . '"'));
+            ->assertSeeInOrder(['Isian Anda:', 'Budi Santoso', 'Potongan sertifikat: BUDI SANTOSO', 'Tidak ada teks yang mirip di sertifikat.', '<b>Nama</b>', 'Belum ada sertifikat Asli lain', 'Potongan sertifikat: BUDI SANTOSO'], false);
+        $this->assertSame(6, substr_count($response->getContent(), $page . '"'));
         $this->assertSame('gambar', $this->get($page)->assertOk()->getContent());
         $this->actingAs(User::factory()->create())->get($page)->assertNotFound();
+    }
+
+    public function test_font_guesses_are_neutral_and_unsure_ones_are_not_named(): void
+    {
+        $item = fn ($text, $font, $confidence) => ['easyocr' => $text, 'trocr' => $text, 'confidence' => 0.9, 'accuracy' => null,
+            'font' => $font ? ['class' => $font, 'google_font' => [$font, 'bold'], 'confidence' => $confidence] : null];
+        $result = fn (...$items) => ['verdict' => 'tidak_pasti', 'checks' => [], 'ocr_details' => $items];
+        $certificate = $this->certificate();
+        $this->runJob($certificate, $result(
+            $item('BUDI', 'Arimo', 0.9), $item('WEBINAR', 'Lobster', 0.3), $item('LAB', 'Pacifico', 0.1), $item('Hiasan', null, 0)
+        ));
+        $url = "/certificate/result/{$certificate->id}";
+
+        $this->actingAs($this->user)->get($url)->assertOk()
+            ->assertSeeInOrder(['Sistem membaca 4 teks', 'ada 3,', 'BUDI', 'Arimo, bold', 'WEBINAR', 'belum bisa dikenali', 'LAB', 'belum bisa dikenali'])
+            ->assertDontSee(['Lobster', 'Pacifico', 'Hiasan', 'NO_REFERENCE', 'untuk kegiatan yang sama']);
+    }
+
+    public function test_font_is_compared_with_earlier_authentic_certificates_of_the_event(): void
+    {
+        $font = fn (int ...$values) => base64_encode(pack('c*', ...$values));
+        $check = fn ($key, $signature) => ['key' => $key, 'status' => 'pass', 'code' => 'text_match', 'found' => [['text' => 'X', 'box' => [0, 0, 1, 1]]], 'font_signature' => $signature];
+        $add = function (array $certificate, array $checks = []) {
+            $new = $this->certificate($certificate);
+            $new->analysisResults()->create(['checks' => $checks, 'verifikasi_ai' => '']);
+
+            return $new;
+        };
+        $name = $check('name', $font(100, 10, 0));
+        $add(['verdict' => 'asli', 'file_hash' => 'a'], [$name, $check('date', $font(0, 0, 90))]);
+        $add(['verdict' => 'asli', 'file_hash' => 'a'], [$name, $check('date', $font(0, 0, 90))]);
+        $add(['verdict' => 'asli', 'file_hash' => 'b'], [$check('name', $font(0, 100, 0))]);
+        $add(['verdict' => 'tidak_pasti', 'file_hash' => 'c'], [$name]);
+        $add(['verdict' => 'asli', 'file_hash' => 'd', 'nama_kegiatan' => 'Lain'], [$name]);
+        $add(['verdict' => 'asli', 'file_hash' => 'mine'], [$name]);
+        $certificate = $this->certificate(['file_hash' => 'mine', 'verdict' => 'tidak_pasti', 'final_score' => 0]);
+        $add(['verdict' => 'asli', 'file_hash' => 'later'], [$name]);
+        $checks = [$check('name', $font(90, 0, 5)), $check('date', $font(90, 0, 0)), $check('organizer', $font(1, 1, 1)), $check('event_name', null)];
+
+        $this->assertSame(['certificates' => 2, 'fields' => [
+            'name' => ['status' => 'same', 'same' => 1, 'total' => 2],
+            'date' => ['status' => 'different', 'same' => 0, 'total' => 1],
+            'organizer' => ['status' => 'unclear', 'same' => 0, 'total' => 0],
+            'event_name' => ['status' => 'unclear', 'same' => 0, 'total' => 0],
+        ]], $certificate->fontComparison($checks));
+
+        $certificate->analysisResults()->create(['checks' => $checks, 'verifikasi_ai' => '']);
+        $certificate->ocrResults()->create(['ocr_engine' => 'x', 'ocr_text' => '', 'ocr_details' => [['easyocr' => 'X', 'trocr' => 'X', 'box' => [0, 0, 1, 1]]]]);
+        $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")->assertOk()
+            ->assertSeeInOrder(['Dibandingkan dengan 2 sertifikat', 'Sama dengan 1 dari 2 sertifikat', 'Berbeda', 'Tidak bisa dibandingkan', 'Font berbeda belum tentu palsu']);
+    }
+
+    #[DataProvider('eventNames')]
+    public function test_event_names_match_despite_typos(string $first, string $second, bool $same): void
+    {
+        $this->assertSame($same, Certificate::sameEventName($first, $second));
+        $this->assertSame($same, Certificate::sameEventName($second, $first));
+    }
+
+    public static function eventNames(): array
+    {
+        return [
+            'case and punctuation' => ['Webinar: Keamanan Data (2025)', 'webinar keamanan data 2025', true],
+            'missing space' => ['Web Design Dasar', 'Webdesign Dasar', true],
+            'missing letter' => ['Preparation Course for Azure AI Fundamentals (AI-900)', 'Preparation Course for Azure AI Fundamentls (AI-900)', true],
+            'swapped letters' => ['Webinar Data', 'Wbeinar Data', true],
+            'other batch' => ['Bootcamp Laravel Batch 1', 'Bootcamp Laravel Batch 2', false],
+            'other year' => ['Hackathon 2024', 'Hackathon 2025', false],
+            'other exam code' => ['Azure AI-900', 'Azure AI-901', false],
+            'other level' => ['Pelatihan Level A', 'Pelatihan Level B', false],
+            'roman number' => ['Seminar Nasional II', 'Seminar Nasional III', false],
+            'other topic' => ['Pelatihan Laravel Dasar', 'Pelatihan Laravel Lanjut', false],
+            'extra word' => ['Lomba Desain', 'Lomba Desain Poster', false],
+            'empty' => ['', '!', false],
+        ];
+    }
+
+    public function test_earlier_checks_include_the_same_event_with_a_typo(): void
+    {
+        $first = $this->certificate(['verdict' => 'asli', 'nama_kegiatan' => 'Webinar Keamanan Data']);
+        $this->certificate(['verdict' => 'asli', 'nama_kegiatan' => 'Webinar Keamanan Jaringan']);
+        $second = $this->certificate(['nama_kegiatan' => 'webinar keamann data']);
+
+        $this->assertSame([$first->id], $second->earlierChecks($this->user)->pluck('id')->all());
     }
 
     public static function unclearChecks(): array

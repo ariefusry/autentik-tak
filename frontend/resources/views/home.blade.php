@@ -171,8 +171,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function initHeroAnimations() {
     var heroTitle = document.getElementById('hero-title');
     var heroSubtitle = document.getElementById('hero-subtitle');
-    var heroBtn1 = document.getElementById('hero-btn-1');
-    var heroBtn2 = document.getElementById('hero-btn-2');
+    var heroButtons = document.querySelectorAll('.hero-btn');
     
     // Sequential animation: title -> subtitle -> buttons
     if (heroTitle) heroTitle.classList.add('animate-in');
@@ -181,11 +180,9 @@ document.addEventListener('DOMContentLoaded', function() {
       if (heroSubtitle) heroSubtitle.classList.add('animate-in');
       
       setTimeout(function() {
-        if (heroBtn1) heroBtn1.classList.add('animate-in');
-        
-        setTimeout(function() {
-          if (heroBtn2) heroBtn2.classList.add('animate-in');
-        }, 200);
+        heroButtons.forEach(function(button, i) {
+          setTimeout(function() { button.classList.add('animate-in'); }, i * 200);
+        });
       }, 300);
     }, 400);
   }
