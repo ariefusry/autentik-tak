@@ -213,6 +213,27 @@ class VerdictTest extends TestCase
         $this->actingAs(User::factory()->create())->get($page)->assertNotFound();
     }
 
+    public function test_font_guesses_are_neutral_and_unsure_ones_are_not_named(): void
+    {
+        $item = fn ($text, $font, $confidence) => ['easyocr' => $text, 'trocr' => $text, 'confidence' => 0.9, 'accuracy' => null,
+            'font' => $font ? ['class' => $font, 'google_font' => [$font, 'bold'], 'confidence' => $confidence] : null];
+        $result = fn (...$items) => ['verdict' => 'tidak_pasti', 'checks' => [], 'ocr_details' => $items];
+        $certificate = $this->certificate();
+        $this->runJob($certificate, $result(
+            $item('BUDI', 'Arimo', 0.9), $item('WEBINAR', 'Lobster', 0.3), $item('LAB', 'Pacifico', 0.1), $item('Hiasan', null, 0)
+        ));
+        $url = "/certificate/result/{$certificate->id}";
+
+        $this->actingAs($this->user)->get($url)->assertOk()
+            ->assertSeeInOrder(['Sistem membaca 4 teks', 'ada 3,', 'BUDI', 'Arimo, bold', 'WEBINAR', 'belum bisa dikenali', 'LAB', 'belum bisa dikenali'])
+            ->assertDontSee(['Lobster', 'Pacifico', 'Hiasan', 'NO_REFERENCE', 'untuk kegiatan yang sama']);
+
+        $other = $this->certificate()->ocrResults()->create(['ocr_engine' => 'x', 'ocr_text' => '', 'ocr_details' => [$item('SITI', 'Arimo', 0.9)]]);
+        $this->get($url)->assertOk()->assertSee('Font ini juga muncul di pengecekan lain');
+        $other->update(['ocr_details' => [$item('SITI', 'Roboto', 0.9)]]);
+        $this->get($url)->assertOk()->assertSee('Font ini belum muncul di pengecekan lain')->assertDontSee('MISMATCH');
+    }
+
     public static function unclearChecks(): array
     {
         $clean = 'Tidak ada kejanggalan yang ditemukan';

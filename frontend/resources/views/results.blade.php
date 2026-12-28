@@ -363,159 +363,61 @@
             </div>
 
             <div class="results-slide" data-slide="ocr">
+              @php
+                // Only texts that resemble the typed data get a font guess
+                $fontItems = array_filter($ocr_details, fn ($item) => !empty($item['font']['class']));
+              @endphp
               <div class="glass-card-strong rounded-2xl p-8 animate-fade-in">
                 <div class="flex items-start gap-4 mb-6">
                     <div class="p-3 bg-[#B62A2D] rounded-lg">
                         <i data-lucide="eye" class="w-8 h-8 text-white"></i>
                     </div>
                     <div class="flex-1">
-                        <h3 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">OCR & Font Analysis</h3>
-                        <p class="text-gray-600 dark:text-gray-400">{{ __('results.ocrAnalysisDesc') }}</p>
-                    </div>
-                    <div class="text-right">
-                        <span class="px-3 py-1 text-sm font-semibold rounded-full bg-[#B62A2D]/10 text-[#B62A2D] dark:bg-[#B62A2D]/20 dark:text-[#B62A2D]">
-                            {{ count($ocr_details ?? []) }} {{ __('results.segments') }}
-                        </span>
+                        <h3 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">OCR & Font</h3>
+                        @if ($fontItems)
+                        <p class="text-gray-700 dark:text-gray-300">{{ __('results.ocrAnalysisDesc', ['shown' => count($fontItems), 'total' => count($ocr_details)]) }}</p>
+                        <p class="mt-1 text-gray-700 dark:text-gray-300">{{ __('results.fontInfoOnly') }}</p>
+                        @endif
                     </div>
                 </div>
 
-                @if(!empty($ocr_details))
-                    <div class="space-y-6 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
-                    @foreach ($ocr_details as $index => $item)
-                        {{-- Filter: Skip if accuracy low or no font data --}}
+                @if ($fontItems)
+                    <div class="space-y-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
+                    @foreach ($fontItems as $item)
                         @php
-                            $font = $item['font'] ?? null;
-                            $fontClass = trim($font['class'] ?? '');
-                            $fontConfidence = (float) ($font['confidence'] ?? 0);
-                            $ocrAccuracy = (float) ($item['accuracy'] ?? 0);
-                            $fontStatus = $font['status'] ?? null;
+                            $read = $item['easyocr'] ?? $item['trocr'] ?? '';
+                            $secondRead = $item['trocr'] ?? $read;
+                            $font = $item['font'];
+                            // Below this the guess is usually wrong, so no font is named
+                            $fontKnown = ($font['confidence'] ?? 0) >= 0.6;
+                            $fontName = implode(', ', (array) ($font['google_font'] ?? null ?: $font['class']));
                         @endphp
-                        
-                        @if (
-                            !is_array($font) ||
-                            $fontClass === '' ||
-                            $fontStatus === 'unknown' ||
-                            (isset($item['accuracy']) && $ocrAccuracy < 0.3)
-                        )
-                            @continue
-                    @endif
-
-
-                        <div class="bg-gray-50 dark:bg-[#333334] rounded-xl p-5 border border-gray-200 dark:border-gray-700 transition-all hover:shadow-md">
-                            
-                            {{-- Item Header: Segment & Accuracy --}}
-                            <div class="flex items-center justify-between mb-4 pb-3 border-b border-gray-200 dark:border-gray-600">
-                                <span class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                                    Segment #{{ $index + 1 }}
-                                </span>
-                                @if(isset($item['accuracy']))
-                                    @php
-                                        $accVal = $item['accuracy'];
-                                        $accDisplay = $accVal > 1 ? $accVal : $accVal * 100;
-                                        $accColor = $accDisplay >= 90 ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 
-                                                   ($accDisplay >= 75 ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400' : 
-                                                   'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400');
-                                    @endphp
-                                    <span class="px-2.5 py-1 text-xs font-bold rounded-md {{ $accColor }}">
-                                        OCR Accuracy: {{ round($accDisplay, 1) }}%
-                                    </span>
-                                @endif
-                            </div>
-
+                        <div class="bg-gray-50 dark:bg-[#333334] rounded-xl p-5 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300">
                             @if (isset($item['box']))
-                                <div class="mb-4">
-                                    <p class="text-xs text-gray-600 dark:text-gray-300 mb-1.5 ml-1">{{ __('results.onCertificate') }}</p>
-                                    @include('partials.certificate-crop', ['box' => $item['box'], 'text' => $item['easyocr']])
+                                <div class="mb-3">
+                                    @include('partials.certificate-crop', ['box' => $item['box'], 'text' => $read])
                                 </div>
                             @endif
-
-                            {{-- TrOCR Result Box --}}
-                            @if(!empty($item['trocr']))
-                            <div class="mb-4">
-                                <p class="text-xs text-gray-500 mb-1.5 ml-1">Detected Text</p>
-                                <div class="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-600 shadow-sm">
-                                    <p class="font-mono text-base text-gray-800 dark:text-gray-200 break-words leading-relaxed">
-                                        {{ $item['trocr'] }}
-                                    </p>
-                                </div>
-                            </div>
+                            <p class="break-words"><span class="font-semibold">{{ __('results.detectedText') }}:</span> {{ $read }}</p>
+                            @if (mb_strtolower($secondRead) !== mb_strtolower($read))
+                                <p class="mt-1 break-words"><span class="font-semibold">{{ __('results.secondReading') }}:</span> {{ $secondRead }}</p>
                             @endif
-
-                            {{-- Font Analysis Section --}}
-                            @if(!empty($item['font']) && is_array($item['font']))
-                                @php
-                                    $fontConf = ($item['font']['confidence'] ?? 0) * 100;
-                                    $fontStatus = $item['font']['status'] ?? 'unknown';
-                                    
-                                    // Logic Warna Status & Icon
-                                    $statusConfig = match($fontStatus) {
-                                        'match'    => ['color' => 'text-green-600 dark:text-green-400', 'bg' => 'bg-green-100 dark:bg-green-900/30', 'border' => 'border-green-200 dark:border-green-800', 'label' => 'MATCH'],
-                                        'mismatch' => ['color' => 'text-red-600 dark:text-red-400', 'bg' => 'bg-red-100 dark:bg-red-900/30', 'border' => 'border-red-200 dark:border-red-800', 'label' => 'MISMATCH'],
-                                        'new'      => ['color' => 'text-blue-600 dark:text-blue-400', 'bg' => 'bg-blue-100 dark:bg-blue-900/30', 'border' => 'border-blue-200 dark:border-blue-800', 'label' => 'NEW FONT'],
-                                        default    => ['color' => 'text-gray-600 dark:text-gray-400', 'bg' => 'bg-gray-100 dark:bg-gray-700', 'border' => 'border-gray-200 dark:border-gray-600', 'label' => strtoupper($fontStatus)]
-                                    };
-                                @endphp
-
-                                <div class="bg-gray-100 dark:bg-gray-800/50 rounded-lg p-4 border border-gray-200 dark:border-gray-600">
-                                    <p class="text-xs font-bold text-gray-500 uppercase mb-3 tracking-wide">Font Analysis</p>
-                                    
-                                    <!-- {{-- Reference Font (Database) --}}
-                                    @if (!empty($item['font']['reference_font']))
-                                    <div class="flex items-center gap-3 mb-4 p-3 bg-white dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-700">
-                                        <div class="p-2 bg-gray-100 dark:bg-gray-800 rounded">
-                                            <i data-lucide="database" class="w-4 h-4 text-gray-500"></i>
-                                        </div>
-                                        <div>
-                                            <p class="text-[10px] text-gray-500 uppercase">Reference Font</p>
-                                            <p class="text-sm font-semibold text-gray-800 dark:text-gray-200">{{ $item['font']['reference_font'] }}</p>
-                                        </div>
-                                    </div>
-                                    @endif -->
-
-                                    <div class="flex flex-col md:flex-row gap-4 justify-between">
-                                        <div class="flex-1">
-                                            <p class="text-xs text-gray-500 mb-1">Detected Class</p>
-                                            <div class="flex items-center gap-2 mb-1">
-                                                <span class="text-lg font-bold text-[#222223] dark:text-[#FEFEFE]">
-                                                    {{ $item['font']['class'] ?? '-' }}
-                                                </span>
-                                                <span class="px-2 py-0.5 text-[10px] font-bold rounded border {{ $statusConfig['bg'] }} {{ $statusConfig['color'] }} {{ $statusConfig['border'] }}">
-                                                    {{ $statusConfig['label'] }}
-                                                </span>
-                                            </div>
-                                            <p class="text-xs text-gray-500 truncate max-w-[200px]" title="{{ isset($item['font']['google_font']) ? (is_array($item['font']['google_font']) ? implode(', ', $item['font']['google_font']) : $item['font']['google_font']) : '-' }}">
-                                                Google Font: {{ isset($item['font']['google_font']) ? (is_array($item['font']['google_font']) ? implode(', ', $item['font']['google_font']) : $item['font']['google_font']) : '-' }}
-                                            </p>
-                                        </div>
-
-                                        <div class="flex items-center gap-3 px-4 py-2 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm min-w-[140px]">
-                                            @if($fontConf >= 80)
-                                                <i data-lucide="check-circle" class="text-green-500 w-8 h-8"></i>
-                                            @elseif($fontConf >= 60)
-                                                <i data-lucide="alert-circle" class="text-yellow-500 w-8 h-8"></i>
-                                            @else
-                                                <i data-lucide="alert-triangle" class="text-red-500 w-8 h-8"></i>
-                                            @endif
-                                            <div>
-                                                <p class="text-xs text-gray-500">Confidence</p>
-                                                <p class="text-lg font-bold {{ $fontConf >= 80 ? 'text-green-500' : ($fontConf >= 60 ? 'text-yellow-500' : 'text-red-500') }}">
-                                                    {{ round($fontConf, 1) }}%
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                            <p class="mt-1 break-words"><span class="font-semibold">{{ __('results.similarFont') }}:</span> {{ $fontKnown ? $fontName : __('results.fontUnknown') }}</p>
+                            @if ($fontKnown && in_array($font['status'] ?? null, ['match', 'mismatch'], true))
+                                <p class="mt-1">{{ __('results.font_' . $font['status']) }}</p>
                             @endif
                         </div>
                     @endforeach
                     </div>
                 @else
-                    <div class="flex flex-col items-center justify-center py-12 text-center text-gray-500">
+                    <div class="flex flex-col items-center justify-center py-12 text-center">
                         <div class="p-4 bg-gray-100 dark:bg-gray-800 rounded-full mb-3">
                             <i data-lucide="file-x" class="w-8 h-8 text-gray-400"></i>
                         </div>
-                        <p class="text-lg font-medium text-gray-600 dark:text-gray-300">{{ __('results.noOcrData') }}</p>
-                        <p class="text-sm">{{ __('results.noOcrDataDesc') }}</p>
+                        <p class="text-lg font-medium text-gray-700 dark:text-gray-300">{{ __($ocr_details ? 'results.noFontItems' : 'results.noOcrData') }}</p>
+                        @if (!$ocr_details)
+                            <p class="text-sm text-gray-700 dark:text-gray-300">{{ __('results.noOcrDataDesc') }}</p>
+                        @endif
                     </div>
                 @endif
               </div>
