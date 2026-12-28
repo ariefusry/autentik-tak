@@ -19,6 +19,8 @@ from model.web_search import search_event
 # Sisi terpanjang saat mencari letak teks. EasyOCR saja memuncak di 5,5 GB pada 2560 (bawaan), 4 GB pada 1920
 # dengan hasil baca setara pada 8 sertifikat. Pada 1600 satu tanggal salah terbaca.
 OCR_CANVAS = 1920
+# Gambar yang sisi terpanjangnya di bawah ini diperbesar dua kali, hanya untuk dibaca
+SMALL_SIDE = 1400
 
 
 def parse_date(value):
@@ -48,9 +50,12 @@ def read_certificate(file_data, penyelenggara, targets, listed=False):
     """OCR, font, halaman resmi dari QR, dan cek timpaan. targets menentukan teks mana yang font-nya diperiksa."""
     # RGB untuk semua jenis file
     img = load_image(file_data)
+    # Cek timpaan tetap memakai gambar asli, karena pembesaran mengubah jejak suntingan
+    zoom = 2 if max(img.shape[:2]) < SMALL_SIDE else 1
+    page = cv2.resize(img, None, fx=zoom, fy=zoom, interpolation=cv2.INTER_LANCZOS4) if zoom > 1 else img
 
     # Convert ke grayscale
-    gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+    gray = cv2.cvtColor(page, cv2.COLOR_RGB2GRAY)
 
     # Kurangi noise
     gray = cv2.bilateralFilter(gray, 11, 17, 17)
@@ -96,7 +101,7 @@ def read_certificate(file_data, penyelenggara, targets, listed=False):
         x_max = int(max(p[0] for p in bbox))
         y_max = int(max(p[1] for p in bbox))
 
-        crop = img[y_min:y_max, x_min:x_max]
+        crop = page[y_min:y_max, x_min:x_max]
         if crop.size == 0:
             continue
 
@@ -126,10 +131,10 @@ def read_certificate(file_data, penyelenggara, targets, listed=False):
             "font_confidence": float(font_pred["confidence"]) if font_pred else None,
             "ocr_confidence": float(prob),
             "bbox": {
-                "x_min": x_min,
-                "y_min": y_min,
-                "x_max": x_max,
-                "y_max": y_max
+                "x_min": x_min // zoom,
+                "y_min": y_min // zoom,
+                "x_max": x_max // zoom,
+                "y_max": y_max // zoom
             }
         })
         
