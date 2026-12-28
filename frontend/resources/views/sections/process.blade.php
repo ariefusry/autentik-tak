@@ -54,5 +54,9 @@
       </div>
 
     </div>
+
+    <div class="mt-12 text-center">
+      <a href="{{ route('ai') }}" class="inline-flex items-center justify-center px-8 py-4 bg-white/60 dark:bg-[#222223]/60 hover:bg-white/80 dark:hover:bg-[#222223]/80 border-2 border-[#222223]/20 dark:border-[#FEFEFE]/20 hover:border-[#222223] dark:hover:border-[#FEFEFE] text-[#222223] dark:text-[#FEFEFE] rounded-lg font-semibold text-lg transition-colors">{{ __('ai.link') }}</a>
+    </div>
   </div>
 </section>
