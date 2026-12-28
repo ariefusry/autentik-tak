@@ -358,6 +358,8 @@
     "results.checkStatus_fail": "No match",
     "results.checkStatus_unclear": "Unclear",
     "results.checkStatus_skipped": "Not checked",
+    "results.unclearNoProof": "Nothing looked wrong, but there is not enough proof.",
+    "results.unclearLook": "Something needs a closer look. See the reasons.",
     "results.reason_text_match": "The entry was found on the certificate.",
     "results.reason_text_mismatch": "The entry was not found on the certificate. Check the spelling.",
     "results.reason_text_partial": "The entry only partly matches the certificate text.",

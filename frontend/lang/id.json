@@ -358,6 +358,8 @@
     "results.checkStatus_fail": "Tidak cocok",
     "results.checkStatus_unclear": "Belum jelas",
     "results.checkStatus_skipped": "Belum dicek",
+    "results.unclearNoProof": "Tidak ada kejanggalan yang ditemukan, tetapi buktinya belum cukup.",
+    "results.unclearLook": "Ada yang perlu diperiksa. Lihat alasannya.",
     "results.reason_text_match": "Isian ditemukan di sertifikat.",
     "results.reason_text_mismatch": "Isian tidak ditemukan di sertifikat. Periksa lagi ejaannya.",
     "results.reason_text_partial": "Isian hanya sebagian mirip dengan teks sertifikat.",

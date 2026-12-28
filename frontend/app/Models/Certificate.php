@@ -254,6 +254,25 @@ class Certificate extends Model
     }
 
     /**
+     * Why a certificate is "tidak bisa dipastikan": something looks wrong, or only proof is missing.
+     * Null for every other status and for older rows without checks.
+     */
+    public function getUnclearNoteAttribute(): ?string
+    {
+        $checks = $this->overall_status === 'suspicious'
+            ? collect($this->analysisResults()->latest('id')->first()?->checks)
+            : collect();
+        if ($checks->isEmpty()) {
+            return null;
+        }
+
+        $onlyProofMissing = $checks->every(fn ($check) => in_array($check['status'], ['pass', 'skipped', 'info'], true)
+            || in_array($check['code'], ['evidence_not_found', 'search_empty', 'search_unavailable', 'tamper_plain_image'], true));
+
+        return __($onlyProofMissing ? 'results.unclearNoProof' : 'results.unclearLook');
+    }
+
+    /**
      * Get the academic year display value.
      * If tahun_akademik is filled, use it directly.
      * If empty, generate from created_at date:
