@@ -211,9 +211,7 @@
                     <div>
                       <h2 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">{{ __('results.overallStatus') }}</h2>
                       <p class="text-3xl font-extrabold {{ $statusColor }}">{{ $statusLabel }}</p>
-                      @if ($conclusion)
-                        <p class="mt-2 max-w-2xl text-base leading-relaxed text-[#222223] dark:text-[#FEFEFE] break-words">{{ $conclusion }}</p>
-                      @elseif ($certificate->unclear_note)
+                      @if (!$conclusion && $certificate->unclear_note)
                         <p class="mt-1 text-lg font-medium text-[#222223] dark:text-[#FEFEFE]">{{ $certificate->unclear_note }}</p>
                       @endif
                     </div>
@@ -239,6 +237,26 @@
                   @endif
                 </div>
                 
+                @php
+                  // The page summary ends with a source line only when a page proved the event
+                  preg_match('/^(.*)\nSumber: (https?:\/\/\S+)$/s', $verifikasi_ai ?? '', $eventSummary);
+                @endphp
+                @if ($conclusion || $eventSummary)
+                <section aria-labelledby="aiSummaryTitle" class="mt-8 p-6 rounded-xl border border-[#B62A2D]/40 bg-gray-50 dark:bg-[#333334] text-[#222223] dark:text-[#FEFEFE]">
+                  <h3 id="aiSummaryTitle" class="flex items-center gap-2 text-lg font-bold">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-[#B62A2D] dark:text-red-400"></i>{{ __('results.aiSummary') }}
+                  </h3>
+                  @if ($conclusion)
+                    <p class="mt-2 leading-relaxed break-words">{{ $conclusion }}</p>
+                  @endif
+                  @if ($eventSummary)
+                    <h4 class="mt-4 font-semibold">{{ __('results.aboutEvent') }}</h4>
+                    <p class="mt-1 leading-relaxed break-words">{!! nl2br(e($eventSummary[1])) !!}</p>
+                    <a href="{{ $eventSummary[2] }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-block break-all font-medium underline text-[#B62A2D] dark:text-red-300">{{ __('results.source') }}: {{ parse_url($eventSummary[2], PHP_URL_HOST) }}</a>
+                  @endif
+                </section>
+                @endif
+
                 <div class="mt-8 grid grid-cols-2 md:grid-cols-3 gap-4">
                     <div class="p-4 bg-gray-50 dark:bg-[#333334] rounded-xl text-center">
                         <p class="text-2xl font-bold text-green-500">{{ round($avgTextScore, 1) }}%</p>
@@ -301,12 +319,21 @@
                     </div>
                 </div>
 
+                {{-- Checks from before this feature have no positions --}}
+                @php $hasBoxes = isset($ocr_details[0]['box']); @endphp
                 <div class="space-y-3">
                     @foreach ($match_scores as $field => $score)
                         @php
                             $colorClass = $score >= 90 ? 'text-green-500' : ($score >= 75 ? 'text-yellow-500' : 'text-red-500');
                             $bgClass = $score >= 90 ? 'bg-green-500' : ($score >= 75 ? 'bg-yellow-500' : 'bg-red-500');
                             $fieldKey = strtolower($field);
+                            [$checkKey, $typed] = [
+                                'name' => ['name', $certificate->nama],
+                                'organizer' => ['organizer', $certificate->penyelenggara],
+                                'event_name' => ['event_name', $certificate->nama_kegiatan],
+                                'end_date' => ['date', optional($certificate->tanggal_kegiatan ?? $certificate->tanggal_selesai ?? $certificate->tanggal_mulai, fn ($day) => \Carbon\Carbon::parse($day)->locale(app()->getLocale())->isoFormat('D MMMM YYYY'))],
+                            ][$field] ?? [null, null];
+                            $found = collect($checks)->firstWhere('key', $checkKey)['found'] ?? null;
                         @endphp
                         <div class="flex flex-col p-4 bg-gray-50 dark:bg-[#333334] rounded-lg">
                             <div class="flex justify-between items-center mb-2">
@@ -316,6 +343,19 @@
                             <div class="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2">
                                 <div class="h-2 rounded-full {{ $bgClass }} transition-all duration-1000" style="width: {{ $score }}%"></div>
                             </div>
+                            @if ($typed)
+                                <p class="mt-3 text-sm text-gray-700 dark:text-gray-300 break-words"><span class="font-semibold">{{ __('results.typedValue') }}:</span> {{ $typed }}</p>
+                            @endif
+                            @if ($found)
+                                <p class="mt-3 mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{{ __('results.onCertificate') }}:</p>
+                                <div class="space-y-2">
+                                    @foreach ($found as $piece)
+                                        @include('partials.certificate-crop', ['box' => $piece['box'], 'text' => $piece['text']])
+                                    @endforeach
+                                </div>
+                            @elseif ($hasBoxes)
+                                <p class="mt-3 text-sm text-gray-700 dark:text-gray-300">{{ __('results.notOnCertificate') }}</p>
+                            @endif
                         </div>
                     @endforeach
                 </div>
@@ -355,7 +395,7 @@
                             !is_array($font) ||
                             $fontClass === '' ||
                             $fontStatus === 'unknown' ||
-                            $ocrAccuracy < 0.3
+                            (isset($item['accuracy']) && $ocrAccuracy < 0.3)
                         )
                             @continue
                     @endif
@@ -381,6 +421,13 @@
                                     </span>
                                 @endif
                             </div>
+
+                            @if (isset($item['box']))
+                                <div class="mb-4">
+                                    <p class="text-xs text-gray-600 dark:text-gray-300 mb-1.5 ml-1">{{ __('results.onCertificate') }}</p>
+                                    @include('partials.certificate-crop', ['box' => $item['box'], 'text' => $item['easyocr']])
+                                </div>
+                            @endif
 
                             {{-- TrOCR Result Box --}}
                             @if(!empty($item['trocr']))

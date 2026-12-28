@@ -142,6 +142,14 @@ class Certificate extends Model
         return "highlights/{$this->id}.jpg";
     }
 
+    /**
+     * The certificate as an image, used to show where each text was found.
+     */
+    public function pagePath(): string
+    {
+        return "pages/{$this->id}.jpg";
+    }
+
     public function deleteFile(): void
     {
         if ($this->berkas) {

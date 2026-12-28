@@ -251,10 +251,20 @@ class CertificateController extends Controller
      */
     public function showHighlight($id)
     {
+        return $this->privateImage($id, fn ($certificate) => $certificate->highlightPath());
+    }
+
+    public function showPage($id)
+    {
+        return $this->privateImage($id, fn ($certificate) => $certificate->pagePath());
+    }
+
+    private function privateImage($id, callable $path)
+    {
         $certificate = Certificate::findOrFail($id);
         abort_unless($certificate->user_id === Auth::id() || Auth::user()->isAdmin(), 404);
 
-        $image = Storage::disk('r2')->get($certificate->highlightPath());
+        $image = Storage::disk('r2')->get($path($certificate));
         abort_if($image === null, 404);
 
         return response($image)

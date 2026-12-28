@@ -155,7 +155,8 @@ class VerdictTest extends TestCase
         ]);
         $this->assertSame("Webinar data.\nSumber: https://a.id", $analysis->page_summary);
         $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")->assertOk()
-            ->assertSee('Nama <b>cocok</b>.')->assertSee('Webinar data.')->assertDontSee('Simpulan: ');
+            ->assertSee('Nama <b>cocok</b>.')->assertSee('Webinar data.')->assertDontSee('Simpulan: ')
+            ->assertSeeInOrder(['Ringkasan AI', 'Tentang acaranya', 'Webinar data.', 'href="https://a.id"', 'Alasan putusan'], false);
 
         $analysis->verifikasi_ai = 'Teks lama';
         $this->assertNull($analysis->conclusion);
@@ -185,6 +186,31 @@ class VerdictTest extends TestCase
             ->assertSeeInOrder(['Info berkas', 'Aplikasi: Photoshop. Dibuat 1 Juni 2025. Itu sebelum tanggal kegiatan. Diubah 15 September 2025. Info ini mudah dihapus'])
             ->assertDontSee('disimpan ulang');
         $this->assertSame([20, 20, 100], $certificate->check_score);
+    }
+
+    public function test_matched_text_is_shown_on_the_certificate_and_stays_private(): void
+    {
+        Storage::fake('r2');
+        Storage::disk('r2')->put('certificates/a.pdf', 'x');
+        $certificate = $this->certificate(['berkas' => 'certificates/a.pdf']);
+        $box = [0.1, 0.2, 0.5, 0.25];
+        $this->runJob($certificate, [
+            'verdict' => 'tidak_pasti', 'page_image' => base64_encode('gambar'), 'match_scores' => ['name' => 100, 'organizer' => 20],
+            'checks' => [
+                ['key' => 'name', 'status' => 'pass', 'code' => 'text_match', 'score' => 100, 'found' => [['text' => 'BUDI SANTOSO', 'box' => $box]]],
+                ['key' => 'organizer', 'status' => 'fail', 'code' => 'text_mismatch', 'score' => 20],
+            ],
+            'ocr_details' => [['easyocr' => 'BUDI SANTOSO', 'trocr' => 'BUDI SANTOSO', 'confidence' => 0.9, 'accuracy' => null, 'box' => $box,
+                'font' => ['class' => 'Arimo', 'google_font' => ['Arimo', 'regular'], 'confidence' => 0.9]]],
+        ]);
+
+        $page = "/certificate/{$certificate->id}/page";
+        $this->get($page)->assertRedirect('/login');
+        $response = $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")->assertOk()
+            ->assertSeeInOrder(['Isian Anda:', 'Budi Santoso', 'Potongan sertifikat: BUDI SANTOSO', 'Tidak ada teks yang mirip di sertifikat.', 'OCR &amp; Font', 'Potongan sertifikat: BUDI SANTOSO'], false);
+        $this->assertSame(4, substr_count($response->getContent(), $page . '"'));
+        $this->assertSame('gambar', $this->get($page)->assertOk()->getContent());
+        $this->actingAs(User::factory()->create())->get($page)->assertNotFound();
     }
 
     public static function unclearChecks(): array

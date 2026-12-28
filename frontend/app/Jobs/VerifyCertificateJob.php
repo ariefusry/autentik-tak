@@ -133,6 +133,9 @@ class VerifyCertificateJob implements ShouldQueue
         if ($certificate->user_id && !empty($result['tamper_preview'])) {
             Storage::disk('r2')->put($certificate->highlightPath(), base64_decode($result['tamper_preview']));
         }
+        if ($certificate->user_id && !empty($result['page_image'])) {
+            Storage::disk('r2')->put($certificate->pagePath(), base64_decode($result['page_image']));
+        }
 
         $this->deleteGuestFile($certificate);
     }
