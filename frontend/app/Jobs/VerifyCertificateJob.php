@@ -115,7 +115,7 @@ class VerifyCertificateJob implements ShouldQueue
         ]);
 
         $certificate->ocrResults()->create([
-            'ocr_engine' => 'trocr',
+            'ocr_engine' => 'rapidocr',
             'ocr_text' => $result['ocr_text'] ?? null,
             'ocr_details' => $result['ocr_details'] ?? [],
         ]);

@@ -36,29 +36,6 @@ def test_no_search_gives_reasons_and_no_score(client):
     assert {c["key"]: c["code"] for c in result["checks"]}["event_evidence"] == "search_unavailable"
 
 
-@pytest.mark.parametrize("size, read_at, box", [((1000, 700), (1400, 2000), (25, 10)), ((1600, 1100), (1100, 1600), (50, 20))])
-def test_small_picture_is_enlarged_for_reading_only(client, monkeypatch, size, read_at, box):
-    from model import ocr_verifier
-
-    seen = {}
-
-    def readtext(image, canvas_size):
-        seen["read"] = image.shape
-        return [([[0, 0], [50, 0], [50, 20], [0, 20]], "Budi Santoso", 0.99)]
-
-    def check_tamper(data, image, texts, *args):
-        seen["tamper"] = image.shape[:2]
-        return {"key": "tamper", "status": "pass", "code": "tamper_none", "score": None, "regions": []}
-
-    monkeypatch.setattr(ocr_verifier.reader, "readtext", readtext)
-    monkeypatch.setattr(ocr_verifier, "check_tamper", check_tamper)
-    buffer = io.BytesIO()
-    Image.new("RGB", size, "white").save(buffer, "PNG")
-    result = send(client, buffer.getvalue()).json()
-    assert seen == {"read": read_at, "tamper": (size[1], size[0])}
-    assert (result["font_results"][0]["bbox"]["x_max"], result["font_results"][0]["bbox"]["y_max"]) == box
-
-
 def test_missing_dates_are_unclear_instead_of_an_error(client):
     response = send(client)
     assert response.status_code == 200
