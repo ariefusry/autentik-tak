@@ -4,7 +4,9 @@ import threading
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 
-from model.image_loader import UnsupportedFile
+from model.autofill import suggest
+from model.image_loader import UnsupportedFile, load_image
+from model.ocr_loader import read_texts
 from model.ocr_verifier import process_certificate, process_internal_certificate
 
 MAX_FILE_BYTES = int(os.getenv("MAX_FILE_MB", "5")) * 1024 * 1024
@@ -32,6 +34,16 @@ def read_upload(berkas: UploadFile = File(...)):
 router = APIRouter(
     prefix="/certificate", tags=["Certificate Verification"], dependencies=[Depends(require_token)]
 )
+
+
+@router.post("/suggest")
+def suggest_form(data: bytes = Depends(read_upload)):
+    """Isian formulir yang tertulis di sertifikat. Tidak ada yang disimpan atau dikirim keluar."""
+    try:
+        with ocr_lock:
+            return suggest(read_texts(load_image(data)))
+    except UnsupportedFile as error:
+        raise HTTPException(415, str(error)) from error
 
 
 @router.post("/verify")

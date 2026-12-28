@@ -197,6 +197,9 @@ window.addEventListener("DOMContentLoaded", () => {
         if (filePreviewWrap) filePreviewWrap.innerHTML = "";
         if (removeFileBtn) removeFileBtn.classList.add("hidden");
         if (fileDropper) fileDropper.classList.remove("hidden");
+        reading?.abort();
+        reading = null;
+        status.textContent = "";
     }
 
     function showPreview(file) {
@@ -247,6 +250,57 @@ window.addEventListener("DOMContentLoaded", () => {
             return;
         }
         showPreview(file);
+        fillFromCertificate(file);
+    }
+
+    // Fills in what the certificate says. The name is never filled in: its owner types it.
+    const status = document.getElementById("autofillStatus");
+    const filled = new Map(); // Field and the value put there, so typed values are never replaced
+    let reading = null;
+
+    function fill(id, value) {
+        const field = document.getElementById(id);
+        if (field.value && field.value !== filled.get(id)) return false;
+        field.value = value || "";
+        filled.set(id, field.value);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+        return Boolean(value);
+    }
+
+    async function fillFromCertificate(file) {
+        const current = (reading = new AbortController());
+        const body = new FormData();
+        body.append("berkas", file);
+        body.append("_token", form.elements._token.value);
+        status.textContent = status.dataset.reading;
+        let found = {};
+        try {
+            const response = await fetch(status.dataset.url, {
+                method: "POST",
+                body,
+                headers: { Accept: "application/json" },
+                signal: current.signal,
+            });
+            if (response.ok) found = await response.json();
+        } catch {
+            // Filling in is only a convenience, the form works without it
+        }
+        if (current !== reading) return;
+
+        const { nama_kegiatan, penyelenggara, tanggal_mulai, tanggal_selesai } = found;
+        const results = [
+            fill("eventNameText", nama_kegiatan),
+            fill("organizerInput", penyelenggara),
+            fill("startDate", tanggal_mulai),
+        ];
+        if (results[2]) {
+            const singleDate = document.getElementById("singleDate");
+            singleDate.checked = tanggal_mulai === tanggal_selesai;
+            singleDate.dispatchEvent(new Event("change", { bubbles: true }));
+            if (!singleDate.checked) fill("endDate", tanggal_selesai);
+        }
+        status.textContent = results.some(Boolean) ? status.dataset.done : status.dataset.none;
     }
 
     if (fileInput) {

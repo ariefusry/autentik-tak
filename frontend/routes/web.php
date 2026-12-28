@@ -33,6 +33,10 @@ Route::middleware(['auth', 'user'])->group(function () {
 
     Route::post('/form', [CertificateController::class, 'store'])
         ->name('certificate.store');
+
+    Route::post('/form/baca', [CertificateController::class, 'suggest'])
+        ->middleware('throttle:20,1')
+        ->name('certificate.suggest');
     
     Route::get('/history', [CertificateController::class, 'history'])
         ->name('certificate.history');
