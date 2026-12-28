@@ -83,7 +83,7 @@ WHITE = (255, 255, 255)
 
 
 def marked(image, texts=(NAME, EVENT)):
-    return [region["text"] for region in check_tamper(b"", image, list(texts), NAME[0], listed=True)["regions"]]
+    return [region["text"] for region in check_tamper(b"", image, list(texts), NAME[0], name_known=True)["regions"]]
 
 
 @pytest.mark.parametrize("quality", [None, 80])
@@ -210,7 +210,7 @@ def test_name_in_a_plain_picture_cannot_be_trusted(quality):
 
 
 def test_plain_picture_is_fine_when_the_name_comes_from_the_attendance_list():
-    result = check_tamper(b"", certificate(texture=0), [NAME, EVENT], NAME[0], listed=True)
+    result = check_tamper(b"", certificate(texture=0), [NAME, EVENT], NAME[0], name_known=True)
     assert result["code"] == "tamper_not_testable"
 
 

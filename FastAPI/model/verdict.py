@@ -82,9 +82,9 @@ def find_dates(text):
         raw.append((y, int(m), d))
     for d, m, y in re.findall(r"\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b", text):
         raw.append((y, int(m), d))
-    for d, m, y in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(\w{3,9})\.?,?\s+(\d{4})\b", text):
+    for d, m, y in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(\w{3,9})\.?(?:,\s*|\s+)(\d{4})\b", text):
         raw.append((y, _month(m), d))
-    for m, d, y in re.findall(r"\b(\w{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b", text):
+    for m, d, y in re.findall(r"\b(\w{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,\s*|\s+)(\d{4})\b", text):
         raw.append((y, _month(m), d))
 
     found = set()
@@ -176,17 +176,19 @@ def decide(checks, required=REQUIRED_EXTERNAL):
     status = {c["key"]: c["status"] for c in checks}
     if status.get("tamper") == "fail":
         return PALSU
-    if status.get("tamper") == "unclear" or status.get("nim") in ("fail", "unclear"):
+    if status.get("tamper") == "unclear" or any(status.get(key) in ("fail", "unclear") for key in ("nim", "official")):
         return TIDAK_PASTI
     if all(status.get(key) == "pass" for key in required):
         return ASLI
     return TIDAK_PASTI
 
 
-def evaluate(ocr_text, nama, nama_kegiatan, nama_kegiatan_inggris, penyelenggara, event_date, results, tamper=None):
+def evaluate(ocr_text, nama, nama_kegiatan, nama_kegiatan_inggris, penyelenggara, event_date, results, tamper=None, official=None):
     evidence, supporting = check_event_evidence(
         results, [nama_kegiatan, nama_kegiatan_inggris], penyelenggara, event_date
     )
+    if official and official["status"] == "pass":
+        evidence = _check("event_evidence", "pass", "evidence_official")
     checks = [
         check_text("name", ocr_text, nama),
         check_text("event_name", ocr_text, nama_kegiatan),
@@ -195,10 +197,12 @@ def evaluate(ocr_text, nama, nama_kegiatan, nama_kegiatan_inggris, penyelenggara
         evidence,
         tamper or _check("tamper", "skipped", "tamper_not_checked"),
     ]
+    if official:
+        checks.append(official)
     return {"verdict": decide(checks), "checks": checks, "supporting_results": supporting}
 
 
-def evaluate_internal(ocr_text, nama, event_names, penyelenggara, event_dates, tamper=None, nim=None):
+def evaluate_internal(ocr_text, nama, event_names, penyelenggara, event_dates, tamper=None, nim=None, official=None):
     """Kehadiran sudah dicek Laravel, jadi daftar hadir menggantikan bukti dari web.
 
     Penyelenggara hanya ditampilkan: di sertifikat sering ditulis sebagai singkatan.
@@ -217,4 +221,6 @@ def evaluate_internal(ocr_text, nama, event_names, penyelenggara, event_dates, t
     ]
     if nim:
         checks.insert(1, nim)
+    if official:
+        checks.append(official)
     return {"verdict": decide(checks, REQUIRED_INTERNAL), "checks": checks}
