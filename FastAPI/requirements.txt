@@ -13,6 +13,7 @@ rapidfuzz
 
 
 pypdfium2
+zxing-cpp>=3.2.2
 
 httpx
 
