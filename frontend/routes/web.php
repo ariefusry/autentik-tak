@@ -23,6 +23,8 @@ Route::get('/', function () {
     return view('home');
 });
 
+Route::view('/cara-kerja-ai', 'how-ai-works')->name('ai');
+
 // Certificate form routes - only for users, not admins
 Route::middleware(['auth', 'user'])->group(function () {
 
