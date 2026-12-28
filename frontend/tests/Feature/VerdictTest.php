@@ -263,6 +263,40 @@ class VerdictTest extends TestCase
             ->assertSeeInOrder(['Dibandingkan dengan 2 sertifikat', 'Sama dengan 1 dari 2 sertifikat', 'Berbeda', 'Tidak bisa dibandingkan', 'Font berbeda belum tentu palsu']);
     }
 
+    #[DataProvider('eventNames')]
+    public function test_event_names_match_despite_typos(string $first, string $second, bool $same): void
+    {
+        $this->assertSame($same, Certificate::sameEventName($first, $second));
+        $this->assertSame($same, Certificate::sameEventName($second, $first));
+    }
+
+    public static function eventNames(): array
+    {
+        return [
+            'case and punctuation' => ['Webinar: Keamanan Data (2025)', 'webinar keamanan data 2025', true],
+            'missing space' => ['Web Design Dasar', 'Webdesign Dasar', true],
+            'missing letter' => ['Preparation Course for Azure AI Fundamentals (AI-900)', 'Preparation Course for Azure AI Fundamentls (AI-900)', true],
+            'swapped letters' => ['Webinar Data', 'Wbeinar Data', true],
+            'other batch' => ['Bootcamp Laravel Batch 1', 'Bootcamp Laravel Batch 2', false],
+            'other year' => ['Hackathon 2024', 'Hackathon 2025', false],
+            'other exam code' => ['Azure AI-900', 'Azure AI-901', false],
+            'other level' => ['Pelatihan Level A', 'Pelatihan Level B', false],
+            'roman number' => ['Seminar Nasional II', 'Seminar Nasional III', false],
+            'other topic' => ['Pelatihan Laravel Dasar', 'Pelatihan Laravel Lanjut', false],
+            'extra word' => ['Lomba Desain', 'Lomba Desain Poster', false],
+            'empty' => ['', '!', false],
+        ];
+    }
+
+    public function test_earlier_checks_include_the_same_event_with_a_typo(): void
+    {
+        $first = $this->certificate(['verdict' => 'asli', 'nama_kegiatan' => 'Webinar Keamanan Data']);
+        $this->certificate(['verdict' => 'asli', 'nama_kegiatan' => 'Webinar Keamanan Jaringan']);
+        $second = $this->certificate(['nama_kegiatan' => 'webinar keamann data']);
+
+        $this->assertSame([$first->id], $second->earlierChecks($this->user)->pluck('id')->all());
+    }
+
     public static function unclearChecks(): array
     {
         $clean = 'Tidak ada kejanggalan yang ditemukan';
