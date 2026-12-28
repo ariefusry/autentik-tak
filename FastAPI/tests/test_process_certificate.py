@@ -107,7 +107,7 @@ def test_page_that_proves_the_event_is_summarised_but_not_returned(client, monke
         {"title": "Lain", "link": "https://a.id", "description": "-", "page": "tahun 2022"},
         {"title": "Webinar Keamanan Data Pribadi", "link": "https://b.id", "description": "-", "page": "Laboratorium Contoh, 23 Oktober 2022"},
     ]
-    monkeypatch.setattr(ocr_verifier, "search_event", lambda *args: pages)
+    monkeypatch.setattr(ocr_verifier, "search_evidence", lambda *args: pages)
     monkeypatch.setattr(ocr_verifier, "summarize_page", lambda *args: asked.append(args) or "Ringkasan")
     monkeypatch.setattr("model.conclusion.ask", lambda *args: asked.append(args[1]) or "Semua cocok.")
     send = lambda: client.post(

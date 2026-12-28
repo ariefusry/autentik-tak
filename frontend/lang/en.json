@@ -372,6 +372,8 @@
     "results.reason_date_not_read": "No date could be read on the certificate.",
     "results.reason_date_not_given": "No event date was entered.",
     "results.reason_evidence_found": "A web page mentions the event name, organizer, month and year.",
+    "results.reason_evidence_course": "A web page mentions the event name and organizer. The date on the certificate is a course issue date, so only the year was compared.",
+    "results.reason_evidence_no_date": "A web page mentions the event name and organizer, but not the month and year.",
     "results.reason_evidence_not_found": "No web page mentions the event name, organizer, month and year together.",
     "results.reason_search_empty": "The search found no page about this event.",
     "results.reason_search_unavailable": "The search is currently unavailable.",

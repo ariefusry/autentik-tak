@@ -3,6 +3,8 @@ import os
 
 import httpx
 
+from model.verdict import core_name, match_page
+
 TAVILY_URL = "https://api.tavily.com/search"
 MAX_PAGE = 50_000
 
@@ -41,3 +43,18 @@ def search_event(nama_kegiatan, penyelenggara, year=None, max_results=10):
         status = getattr(getattr(error, "response", None), "status_code", "")
         print(f"Pencarian Tavily gagal: {type(error).__name__} {status}")
         return None
+
+
+def search_evidence(event_names, organizers, event_date):
+    """Hasil search_event, ditambah pencarian kedua kalau yang pertama belum memuat bukti lengkap.
+
+    Nama acara yang panjang bisa menenggelamkan penyelenggaranya, jadi yang kedua mendahulukan penyelenggara.
+    organizers berisi isian, lalu ejaan di sertifikat.
+    """
+    name, organizer = event_names[0], organizers[-1]
+    results = search_event(name, organizer, event_date.year if event_date else None)
+    if results is None or any(all(match_page(item, event_names, organizers, event_date).values()) for item in results):
+        return results
+    links = {item["link"] for item in results}
+    more = search_event(organizer, core_name(name) or name) or []
+    return results + [item for item in more if item["link"] not in links]

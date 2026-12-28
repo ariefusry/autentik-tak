@@ -287,6 +287,8 @@ class Certificate extends Model
             $check['status'] === 'pass' => 1,
             // Text that is almost right earns its similarity
             $check['code'] === 'text_partial' => ($check['score'] ?? 0) / 100,
+            // The event exists, only its date is not proven
+            $check['code'] === 'evidence_no_date' => 0.6,
             default => 0,
         };
 
@@ -321,7 +323,7 @@ class Certificate extends Model
         }
 
         $onlyProofMissing = $checks->every(fn ($check) => in_array($check['status'], ['pass', 'skipped', 'info'], true)
-            || in_array($check['code'], ['evidence_not_found', 'search_empty', 'search_unavailable', 'tamper_plain_image'], true));
+            || in_array($check['code'], ['evidence_not_found', 'evidence_no_date', 'search_empty', 'search_unavailable', 'tamper_plain_image'], true));
 
         return __($onlyProofMissing ? 'results.unclearNoProof' : 'results.unclearLook');
     }

@@ -58,5 +58,5 @@ def test_nearest_page_prefers_the_organizer():
         {"title": "a", "link": "", "description": "Webinar Keamanan Data, Oktober 2022"},
         {"title": "b", "link": "", "description": "Laboratorium Contoh"},
     ]
-    assert nearest_page(pages, ["Webinar Keamanan Data"], "Laboratorium Contoh", None)["title"] == "b"
-    assert nearest_page([], ["Webinar"], "Lab", None) is None
+    assert nearest_page(pages, ["Webinar Keamanan Data"], ["Laboratorium Contoh"], None)["title"] == "b"
+    assert nearest_page([], ["Webinar"], ["Lab"], None) is None

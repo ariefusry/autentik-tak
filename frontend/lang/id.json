@@ -372,6 +372,8 @@
     "results.reason_date_not_read": "Tidak ada tanggal yang terbaca di sertifikat.",
     "results.reason_date_not_given": "Tanggal kegiatan tidak diisi.",
     "results.reason_evidence_found": "Ada halaman web yang memuat nama kegiatan, penyelenggara, serta bulan dan tahunnya.",
+    "results.reason_evidence_course": "Ada halaman web yang memuat nama kegiatan dan penyelenggara. Tanggal di sertifikat adalah tanggal terbit kursus, jadi hanya tahunnya yang dibandingkan.",
+    "results.reason_evidence_no_date": "Ada halaman web yang memuat nama kegiatan dan penyelenggara, tetapi tidak memuat bulan dan tahunnya.",
     "results.reason_evidence_not_found": "Tidak ada halaman web yang memuat nama kegiatan, penyelenggara, serta bulan dan tahunnya sekaligus.",
     "results.reason_search_empty": "Pencarian tidak menemukan halaman tentang kegiatan ini.",
     "results.reason_search_unavailable": "Pencarian sedang tidak tersedia.",

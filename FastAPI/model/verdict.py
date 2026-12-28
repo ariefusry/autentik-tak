@@ -84,7 +84,10 @@ def find_dates(text):
         raw.append((y, int(m), d))
     for d, m, y in re.findall(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(\w{3,9})\.?(?:,\s*|\s+)(\d{4})\b", text):
         raw.append((y, _month(m), d))
-    for m, d, y in re.findall(r"\b(\w{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,\s*|\s+)(\d{4})\b", text):
+    for m, d, y in re.findall(r"\b(\w{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:[.,]\s*|\s+)(\d{4})\b", text):
+        raw.append((y, _month(m), d))
+    # OCR sering menghilangkan spasi, misalnya "June03.2025"
+    for m, d, y in re.findall(r"\b([^\W\d_]{3,9})(\d{1,2})[.,]\s*(\d{4})\b", text):
         raw.append((y, _month(m), d))
 
     found = set()
@@ -123,26 +126,86 @@ def page_text(item):
     return " ".join(item.get(key) or "" for key in ("title", "description", "page"))
 
 
-def match_page(item, event_names, organizer, event_date):
+# Kata yang dipakai hampir semua acara, jadi tidak membuktikan acara yang sama
+COMMON_WORDS = set("""
+    a an and at by di dan dengan for from in ke of on or pada the to untuk with yang
+    acara activity bootcamp certificate certification class course event kegiatan kelas kuliah kursus lomba online pelatihan
+    persiapan prep preparation preparatory program seminar sertifikasi sertifikat session training tutorial umum webinar workshop
+""".split())
+MIN_CORE_WORDS = 5
+EXACT = 95  # tanpa bukti tanggal, nama acaranya harus nyaris sama persis
+CODE = r"\b[^\W\d_]{1,5}-?\d{2,4}\b"
+SHORT_NAME_CHARS = 12
+# Huruf yang tampak sama di sertifikat dan sering tertukar oleh OCR
+LOOKALIKES = str.maketrans("l10", "iio")
+
+
+def core_name(name):
+    """Kata khas nama acara, atau None kalau sisanya terlalu umum untuk dibandingkan sendiri.
+
+    "keamanan siber nasional" ada di banyak halaman, jadi perlu kode seperti AI-900 atau cukup banyak kata.
+    """
+    words = [word for word in _normalize(name).split() if word not in COMMON_WORDS]
+    return " ".join(words) if re.search(CODE, name) or len([word for word in words if len(word) >= 3]) >= MIN_CORE_WORDS else None
+
+
+def same_event(text, name, limit=TEXT_PASS):
+    if len(_normalize(name).replace(" ", "")) < MIN_TEXT_CHARS:
+        return False
+    # Kode seperti AI-900 dan AZ-900 hanya beda satu huruf, jadi harus sama persis
+    codes = [_normalize(code) for code in re.findall(CODE, name)]
+    if any(f" {code} " not in f" {_normalize(text)} " for code in codes):
+        return False
+    core = core_name(name)
+    return text_score(text, name) >= limit or bool(core and text_score(text, core) >= limit)
+
+
+def same_organizer(text, name):
+    if len(_normalize(name).replace(" ", "")) < MIN_TEXT_CHARS:
+        return False
+    # Nama pendek yang mirip sering milik pihak lain, misalnya elevAIte dan Elevate
+    if len(_normalize(name)) < SHORT_NAME_CHARS:
+        return f" {_normalize(name)} ".translate(LOOKALIKES) in f" {_normalize(text)} ".translate(LOOKALIKES)
+    return text_score(text, name) >= TEXT_PASS
+
+
+def printed_name(ocr_text, value):
+    """Ejaan di sertifikat untuk isian yang salah ketik. Isiannya sendiri kalau tidak ada yang mirip."""
+    words, size = re.findall(r"\w+", ocr_text or ""), len(_normalize(value).split())
+    windows = [" ".join(words[i:i + size]) for i in range(len(words) - size + 1)] if size else []
+    hit = process.extractOne(_normalize(value), windows, scorer=fuzz.ratio, processor=_normalize, score_cutoff=TEXT_PASS)
+    return hit[0] if hit else value
+
+
+def match_page(item, event_names, organizers, event_date):
     """Bagian bukti acara yang dimuat satu halaman."""
     text = page_text(item)
-    names = [n for n in event_names if len(_normalize(n).replace(" ", "")) >= MIN_TEXT_CHARS]
     return {
-        "event": any(text_score(text, n) >= TEXT_PASS for n in names),
-        "organizer": check_text("organizer", text, organizer)["status"] == "pass",
+        "event": any(same_event(text, name) for name in event_names if name),
+        "organizer": any(same_organizer(text, name) for name in organizers if name),
         "month": mentions_month(text, event_date),
     }
 
 
-def nearest_page(results, event_names, organizer, event_date):
+def nearest_page(results, event_names, organizers, event_date):
     """Halaman yang memuat paling banyak bagian bukti, atau None kalau tidak ada hasil."""
-    pages = [{"title": item.get("title"), **match_page(item, event_names, organizer, event_date)} for item in results or []]
+    pages = [{"title": item.get("title"), **match_page(item, event_names, organizers, event_date)} for item in results or []]
     return max(pages, key=lambda page: (page["organizer"], page["event"] + page["month"]), default=None)
 
 
-def check_event_evidence(results, event_names, organizer, event_date):
+def is_course_with_issue_date(ocr_text, event_date):
+    """Sertifikat kursus yang tanggalnya tanggal terbit. Tanggal itu tidak akan ada di web."""
+    text = ocr_text or ""
+    issued = re.finditer(r"\b(?:issued\s*(?:on|date)?|date\s*of\s*issue|issue\s*date|diterbitkan|tanggal\s*terbit)\b", text, re.IGNORECASE)
+    return bool(re.search(r"course|kursus|e-?learning", text, re.IGNORECASE)) and any(
+        event_date in find_dates(text[match.end():match.end() + 40]) for match in issued
+    )
+
+
+def check_event_evidence(results, event_names, organizers, event_date, course=False):
     """Bukti acara: satu halaman harus memuat nama acara, penyelenggara, serta bulan dan tahunnya.
 
+    course: tanggalnya tanggal terbit kursus, jadi halaman cukup memuat tahunnya.
     results None berarti pencarian gagal, bukan berarti acara tidak ada.
     """
     if results is None:
@@ -150,12 +213,21 @@ def check_event_evidence(results, event_names, organizer, event_date):
     if not results:
         return _check("event_evidence", "unclear", "search_empty"), []
 
-    supporting = [
-        index for index, item in enumerate(results)
-        if all(match_page(item, event_names, organizer, event_date).values())
-    ]
-    if supporting:
-        return _check("event_evidence", "pass", "evidence_found"), supporting
+    pages = [match_page(item, event_names, organizers, event_date) for item in results]
+    full = [index for index, page in enumerate(pages) if all(page.values())]
+    if full:
+        return _check("event_evidence", "pass", "evidence_found"), full
+    undated = [index for index, page in enumerate(pages) if page["event"] and page["organizer"]]
+    if course:
+        exact = [
+            index for index in undated
+            if re.search(rf"(?<!\d){event_date.year}(?!\d)", page_text(results[index]))
+            and any(same_event(page_text(results[index]), name, EXACT) for name in event_names if name)
+        ]
+        if exact:
+            return _check("event_evidence", "pass", "evidence_course"), exact
+    if undated:
+        return _check("event_evidence", "unclear", "evidence_no_date"), []
     return _check("event_evidence", "unclear", "evidence_not_found"), []
 
 
@@ -197,8 +269,10 @@ def decide(checks, required=REQUIRED_EXTERNAL):
 
 
 def evaluate(ocr_text, nama, nama_kegiatan, nama_kegiatan_inggris, penyelenggara, event_date, results, tamper=None, official=None):
+    # Tanpa bukti tanggal dari web, gambarnya harus benar-benar bisa diperiksa
+    course = bool(tamper and tamper["status"] == "pass") and is_course_with_issue_date(ocr_text, event_date)
     evidence, supporting = check_event_evidence(
-        results, [nama_kegiatan, nama_kegiatan_inggris], penyelenggara, event_date
+        results, [nama_kegiatan, nama_kegiatan_inggris], [penyelenggara, printed_name(ocr_text, penyelenggara)], event_date, course
     )
     if official and official["status"] == "pass":
         evidence = _check("event_evidence", "pass", "evidence_official")

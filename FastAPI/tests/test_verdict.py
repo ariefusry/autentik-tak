@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from model.verdict import check_date, check_event_evidence, check_nim, check_text, decide, evaluate, evaluate_internal, find_dates
+from model.verdict import check_date, check_event_evidence, check_nim, check_text, decide, evaluate, evaluate_internal, find_dates, printed_name
 
 OCR = (
     "SERTIFIKAT Diberikan kepada: Budi Santoso Atas partisipasinya sebagai Peserta dalam Webinar "
@@ -49,13 +49,13 @@ def test_evidence_must_come_from_one_page():
     ("23 Oktober 2022", "evidence_found"),
     ("22 Oktober 2022", "evidence_found"),
     ("Oktober 2022", "evidence_found"),
-    ("Best courses in 2022", "evidence_not_found"),
-    ("23 November 2022", "evidence_not_found"),
-    ("Oktober 2021, diperbarui 2022", "evidence_not_found"),
+    ("Best courses in 2022", "evidence_no_date"),
+    ("23 November 2022", "evidence_no_date"),
+    ("Oktober 2021, diperbarui 2022", "evidence_no_date"),
 ])
 def test_page_must_mention_the_month_of_the_event(when, code):
     page = {"title": EVENT, "description": "-", "page": f"{ORGANIZER}, {when}"}
-    assert check_event_evidence([page], [EVENT], ORGANIZER, DAY)[0]["code"] == code
+    assert check_event_evidence([page], [EVENT], [ORGANIZER], DAY)[0]["code"] == code
 
 
 def test_other_year_of_the_same_event_is_not_evidence():
@@ -99,8 +99,8 @@ def test_impossible_date_is_ignored():
 
 
 def test_failed_search_differs_from_no_results():
-    assert check_event_evidence(None, [EVENT], ORGANIZER, DAY)[0]["code"] == "search_unavailable"
-    assert check_event_evidence([], [EVENT], ORGANIZER, DAY)[0]["code"] == "search_empty"
+    assert check_event_evidence(None, [EVENT], [ORGANIZER], DAY)[0]["code"] == "search_unavailable"
+    assert check_event_evidence([], [EVENT], [ORGANIZER], DAY)[0]["code"] == "search_empty"
 
 
 def test_year_only_certificate_matches_on_year():
@@ -157,3 +157,45 @@ def test_only_a_different_nim_blocks_asli():
     verdicts = {text: internal(nim=check_nim([text], "1301000001"))["verdict"]
                 for text in ("1301000001", "", "1301000007", "1301999999")}
     assert list(verdicts.values()) == ["asli", "asli", "tidak_pasti", "tidak_pasti"]
+
+
+COURSE = "Preparation Course for Azure AI Fundamentals (AI-900)"
+COURSE_OCR = f"elevAIte This is to certify that Budi Santoso completed the online course: {COURSE} Issued on June03.2025"
+COURSE_PAGE = {"title": "UB x ElevAIte", "description": "Pelatihan Microsoft Azure AI Fundamentals (AI-900)", "page": "Program 2025"}
+TAMPER_NONE = {"key": "tamper", "status": "pass", "code": "tamper_none", "score": None}
+
+
+def course(page=COURSE_PAGE, **changes):
+    data = dict(ocr_text=COURSE_OCR, nama_kegiatan=COURSE, penyelenggara="elevalte", event_date=date(2025, 6, 3), tamper=TAMPER_NONE)
+    result = run([page], **{**data, **changes})
+    return result["verdict"], next(c["code"] for c in result["checks"] if c["key"] == "event_evidence")
+
+
+def test_course_with_an_issue_date_needs_only_the_year_on_the_page():
+    assert course() == ("asli", "evidence_course")
+
+
+@pytest.mark.parametrize("changes, code", [
+    ({"tamper": None}, "evidence_no_date"),
+    ({"tamper": {**TAMPER_NONE, "status": "skipped"}}, "evidence_no_date"),
+    ({"ocr_text": COURSE_OCR.replace("Issued on", "Held on")}, "evidence_no_date"),
+    ({"ocr_text": COURSE_OCR.replace("online course", "webinar").replace("Course", "Class")}, "evidence_no_date"),
+    ({"page": {**COURSE_PAGE, "page": "Program 2023"}}, "evidence_no_date"),
+    ({"page": {**COURSE_PAGE, "description": "Pelatihan Microsoft Azure Fundamentals (AZ-900)"}}, "evidence_not_found"),
+    ({"page": {**COURSE_PAGE, "title": "AI Elevate"}}, "evidence_not_found"),
+])
+def test_course_rule_stays_closed_when_anything_is_missing(changes, code):
+    assert course(**changes) == ("tidak_pasti", code)
+
+
+def test_common_words_do_not_prove_the_event():
+    page = {"title": "BSSN", "description": "Strategi keamanan siber nasional, Februari 2024"}
+    claim = ["Workshop Keamanan Siber Nasional"], ["BSSN"], date(2024, 2, 29), True
+    assert check_event_evidence([page], *claim)[0]["code"] == "evidence_not_found"
+    similar = {"title": "BSSN", "description": "Workshop keamanan siber nasabah, Februari 2023, ditulis 2024"}
+    assert check_event_evidence([similar], *claim)[0]["code"] == "evidence_no_date"
+
+
+def test_organizer_is_read_from_the_certificate():
+    assert printed_name(COURSE_OCR, "elevalte") == "elevAIte"
+    assert printed_name("Sertifikat lain", "elevalte") == "elevalte"

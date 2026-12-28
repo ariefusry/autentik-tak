@@ -21,6 +21,8 @@ NOTES = {
     "date_mismatch": ("tanggal di sertifikat berbeda dari isian", "Periksa tanggal yang diisi, lalu cek ulang."),
     "date_not_read": ("tanggal di sertifikat tidak terbaca", None),
     "date_not_given": ("tanggal tidak diisi", "Isi tanggal kegiatan, lalu cek ulang."),
+    "evidence_no_date": ("ada halaman web yang memuat nama kegiatan dan penyelenggara, tetapi tidak memuat bulan dan tahun kegiatan",
+                         ASK_ORGANIZER),
     "search_empty": ("pencarian web tidak menemukan halaman apa pun", ASK_ORGANIZER),
     "search_unavailable": ("pencarian web sedang tidak tersedia", "Cek ulang beberapa saat lagi."),
     "tamper_suspect": ("latar di balik sebagian teks berbeda dari sekitarnya", SEE_MARKED),

@@ -14,8 +14,8 @@ from model.image_loader import load_image
 from model.llm_helper import summarize_page
 from model.official_page import check_official
 from model.tamper import check_tamper, draw_preview
-from model.verdict import check_nim, evaluate, evaluate_internal, nearest_page, page_text
-from model.web_search import search_event
+from model.verdict import check_nim, evaluate, evaluate_internal, nearest_page, page_text, printed_name
+from model.web_search import search_evidence
 
 # Sisi terpanjang saat mencari letak teks. EasyOCR saja memuncak di 5,5 GB pada 2560 (bawaan), 4 GB pada 1920
 # dengan hasil baca setara pada 8 sertifikat. Pada 1600 satu tanggal salah terbaca.
@@ -234,7 +234,10 @@ def process_certificate(
     })
 
     # === 5. Pencarian bukti acara ===
-    google_results = search_event(nama_kegiatan, penyelenggara, event_dt.year if event_dt else None)
+    event_names = [nama_kegiatan, nama_kegiatan_inggris]
+    organizers = [penyelenggara, printed_name(final_output, penyelenggara)]
+    event_date = event_dt.date() if event_dt else None
+    google_results = search_evidence(event_names, organizers, event_date)
 
     # === 6. Putusan dari aturan ===
     result = evaluate(
@@ -243,7 +246,7 @@ def process_certificate(
         nama_kegiatan,
         nama_kegiatan_inggris,
         penyelenggara,
-        event_dt.date() if event_dt else None,
+        event_date,
         google_results,
         tamper,
         official,
@@ -260,7 +263,7 @@ def process_certificate(
         proof = google_results[result["supporting_results"][0]]
         verifikasi_text = summarize_page(nama_kegiatan, page_text(proof), proof["link"]) or "Verifikasi AI tidak tersedia."
 
-    nearest = nearest_page(google_results, [nama_kegiatan, nama_kegiatan_inggris], penyelenggara, event_dt.date() if event_dt else None)
+    nearest = nearest_page(google_results, event_names, organizers, event_date)
     conclusion = conclude(result["verdict"], result["checks"], nearest, penyelenggara)
     verifikasi_text = f"{PREFIX}{conclusion}\n\n{verifikasi_text}"
 

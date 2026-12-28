@@ -162,6 +162,17 @@ class VerdictTest extends TestCase
         $this->assertSame('Teks lama', $analysis->page_summary);
     }
 
+    public function test_event_without_a_proven_date_earns_part_of_its_points(): void
+    {
+        $points = fn ($status, $code) => Certificate::checkPoints(['key' => 'event_evidence', 'status' => $status, 'code' => $code]);
+        $this->assertSame([[25, 25], [15, 25], [0, 25]], [$points('pass', 'evidence_course'), $points('unclear', 'evidence_no_date'), $points('unclear', 'evidence_not_found')]);
+        foreach (['id', 'en'] as $locale) {
+            foreach (['evidence_course', 'evidence_no_date'] as $code) {
+                $this->assertNotSame("results.reason_$code", __("results.reason_$code", [], $locale));
+            }
+        }
+    }
+
     public static function unclearChecks(): array
     {
         $clean = 'Tidak ada kejanggalan yang ditemukan';
