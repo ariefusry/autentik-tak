@@ -11,8 +11,9 @@ Tiga tanda yang dicari:
 Pelat warna juga dicurigai kalau hanya nama yang memilikinya dan tidak ada teks lain yang berpelat.
 
 Latar yang memang polos tidak bisa dinilai dengan cara kedua, hanya dengan cara ketiga.
-Timpaan dengan warna yang persis sama di latar polos tidak bisa ditemukan. Cara kedua dan
-ketiga hanya menghasilkan "tidak bisa dipastikan", kecuali TAMPER_FAIL diisi untuk cara kedua.
+Timpaan dengan warna yang persis sama di latar polos tidak bisa ditemukan. Tanda dari cara
+kedua dan ketiga berarti "palsu" kalau ada di nama. Di teks lain hanya "tidak bisa dipastikan",
+karena tanggal dan nomor di berkas asli kadang ikut tertandai (TAMPER_FAIL mengubahnya untuk cara kedua).
 """
 import base64
 import ctypes
@@ -282,6 +283,8 @@ def check_tamper(data, image, texts, name=None, name_known=False):
     top = max((region["score"] for region in patches if region["score"] is not None), default=None)
     if covered:
         status, code = "fail", "tamper_covered_text"
+    elif name and any(_is_name(region["text"], name) for region in patches):
+        status, code = "fail", "tamper_name"
     elif top is not None and top >= FAIL:
         status, code = "fail", "tamper_patch"
     elif patches:

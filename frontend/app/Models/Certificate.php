@@ -36,6 +36,22 @@ class Certificate extends Model
         'final_score',
     ];
 
+    /**
+     * How much each check says about authenticity. Chosen by judgement, not measured.
+     * The six checks of an external certificate without an official QR code add up to 100.
+     */
+    public const CHECK_WEIGHTS = [
+        'event_evidence' => 25,
+        'official' => 25,
+        'attendance' => 25,
+        'name' => 20,
+        'tamper' => 20,
+        'event_name' => 15,
+        'nim' => 15,
+        'organizer' => 10,
+        'date' => 10,
+    ];
+
     protected $casts = [
         'is_verified' => 'boolean',
         'internal_verified' => 'boolean',
@@ -253,21 +269,61 @@ class Certificate extends Model
         };
     }
 
+    private function latestChecks()
+    {
+        return collect($this->analysisResults()->latest('id')->first()?->checks);
+    }
+
+    /**
+     * Points of one check as [points, weight], or null when it could not be done.
+     */
+    public static function checkPoints(array $check): ?array
+    {
+        $weight = self::CHECK_WEIGHTS[$check['key']] ?? null;
+        if (!$weight || in_array($check['status'], ['skipped', 'info'], true)) {
+            return null;
+        }
+        $share = match (true) {
+            $check['status'] === 'pass' => 1,
+            // Text that is almost right earns its similarity
+            $check['code'] === 'text_partial' => ($check['score'] ?? 0) / 100,
+            // The event exists, only its date is not proven
+            $check['code'] === 'evidence_no_date' => 0.6,
+            default => 0,
+        };
+
+        return [(int) round($weight * $share), $weight];
+    }
+
+    /**
+     * Total of all checks as [points, possible points, percent]. Checks that could not be done do not count.
+     * Not a chance of being authentic: one failed check can be enough for "palsu".
+     */
+    public function getCheckScoreAttribute(): ?array
+    {
+        $points = $this->latestChecks()->map(fn ($check) => self::checkPoints($check))->filter();
+        if ($points->isEmpty()) {
+            return null;
+        }
+        $earned = $points->sum(fn ($pair) => $pair[0]);
+        $possible = $points->sum(fn ($pair) => $pair[1]);
+
+        return [$earned, $possible, (int) round(100 * $earned / $possible)];
+    }
+
     /**
      * Why a certificate is "tidak bisa dipastikan": something looks wrong, or only proof is missing.
      * Null for every other status and for older rows without checks.
      */
     public function getUnclearNoteAttribute(): ?string
     {
-        $checks = $this->overall_status === 'suspicious'
-            ? collect($this->analysisResults()->latest('id')->first()?->checks)
-            : collect();
+        $checks = $this->overall_status === 'suspicious' ? $this->latestChecks() : collect();
         if ($checks->isEmpty()) {
             return null;
         }
 
         $onlyProofMissing = $checks->every(fn ($check) => in_array($check['status'], ['pass', 'skipped', 'info'], true)
-            || in_array($check['code'], ['evidence_not_found', 'search_empty', 'search_unavailable', 'tamper_plain_image'], true));
+            || in_array($check['code'], ['evidence_not_found', 'evidence_no_date', 'search_empty', 'search_unavailable', 'tamper_plain_image'], true));
 
         return __($onlyProofMissing ? 'results.unclearNoProof' : 'results.unclearLook');
     }

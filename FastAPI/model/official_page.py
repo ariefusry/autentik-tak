@@ -87,7 +87,11 @@ def compare(record, ocr_text, nama):
         return _check("official", "skipped", "official_unavailable")
     if not record:
         return _check("official", "fail", "official_not_registered")
-    if check_text("name", record["name"], nama)["status"] != "pass":
+    owner = check_text("name", record["name"], nama)["status"]
+    # Bukan salah ketik: namanya memang tertulis di sertifikat, tetapi catatan resminya milik orang lain
+    if owner == "fail" and check_text("name", ocr_text, nama)["status"] == "pass":
+        return _check("official", "fail", "official_other_owner")
+    if owner != "pass":
         return _check("official", "fail", "official_name_mismatch")
     text = _normalize(ocr_text).replace(" ", "")
     kinds = [word for word in _normalize(record["type"]).split() if len(word) >= 4 and word != "online"]

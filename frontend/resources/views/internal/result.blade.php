@@ -19,6 +19,10 @@
         <p class="mt-1 text-lg font-medium text-[#222223] dark:text-[#FEFEFE]">{{ $certificate->unclear_note }}</p>
       @endif
 
+      @if ($status !== 'pending' && $score = $certificate->check_score)
+        <p class="mt-1 text-[#222223] dark:text-[#FEFEFE]">{{ __('results.checkScore') }}: {{ $score[2] }}% ({{ __('results.checkPoints', ['points' => $score[0], 'total' => $score[1]]) }})</p>
+      @endif
+
       @if ($status === 'pending')
         @include('partials.progress')
       @endif

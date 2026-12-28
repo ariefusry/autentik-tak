@@ -1,3 +1,5 @@
+from datetime import date
+
 import httpx
 import pytest
 
@@ -42,3 +44,15 @@ def test_no_results_is_empty_list(monkeypatch, key):
 def test_missing_key_is_unavailable(monkeypatch):
     monkeypatch.delenv("TAVILY_API_KEY", raising=False)
     assert web_search.search_event("Webinar", "Lab") is None
+
+
+@pytest.mark.parametrize("first, searches", [
+    ([], 2), ([{"link": "a", "title": "Kursus Azure (AI-900)", "description": "elevAIte", "page": "Juni 2025"}], 1), (None, 1),
+])
+def test_second_search_only_when_the_first_has_no_proof(monkeypatch, first, searches):
+    asked = []
+    monkeypatch.setattr(web_search, "search_event", lambda *args: asked.append(args) or (first if len(asked) == 1 else [{"link": "b"}]))
+    result = web_search.search_evidence(["Kursus Azure (AI-900)", None], ["elevalte", "elevAIte"], date(2025, 6, 3))
+    assert len(asked) == searches and asked[0] == ("Kursus Azure (AI-900)", "elevAIte", 2025)
+    if searches == 2:
+        assert asked[1] == ("elevAIte", "azure ai 900") and result == [{"link": "b"}]

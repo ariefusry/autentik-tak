@@ -18,7 +18,11 @@
         @endif
       @endif
     </div>
-    <span class="flex-shrink-0 text-sm font-semibold {{ ['pass' => 'text-green-700 dark:text-green-400', 'fail' => 'text-red-700 dark:text-red-400'][$check['status']] ?? 'text-yellow-700 dark:text-yellow-400' }}">{{ __('results.checkStatus_' . ($check['key'] === 'tamper' ? 'tamper_' : '') . $check['status']) }}</span>
+    <span class="flex-shrink-0 text-right text-sm font-semibold {{ ['pass' => 'text-green-700 dark:text-green-400', 'fail' => 'text-red-700 dark:text-red-400'][$check['status']] ?? 'text-yellow-700 dark:text-yellow-400' }}">{{ __('results.checkStatus_' . ($check['key'] === 'tamper' ? 'tamper_' : '') . $check['status']) }}
+      @if ($points = \App\Models\Certificate::checkPoints($check))
+        <span class="block mt-1 font-normal text-gray-700 dark:text-gray-300">{{ __('results.checkPoints', ['points' => $points[0], 'total' => $points[1]]) }}</span>
+      @endif
+    </span>
   </div>
 @empty
   <p class="text-sm text-gray-600 dark:text-gray-300">{{ ['pending' => __('results.pendingDesc'), 'failed' => __('results.failedDesc')][$status] ?? __('results.checksMissing') }}</p>

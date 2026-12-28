@@ -6,7 +6,7 @@ import pytest
 
 from model import official_page
 from model.official_page import check_official, compare, fetch_page, find_official_link, read_record
-from model.verdict import evaluate, evaluate_internal, find_dates
+from model.verdict import decide, evaluate, evaluate_internal, find_dates
 
 LINK = "https://igracias.telkomuniversity.ac.id/LACValidation/index.php?id=1&id2=2&id3=3&id4=4"
 NAME = "Rina Wulandari"
@@ -70,8 +70,16 @@ def test_matching_record_passes():
     assert code_for() == "official_match"
 
 
-def test_record_of_someone_else_is_refused():
+def test_wrongly_typed_name_is_not_forgery():
     assert code_for(name="Budi Santoso") == "official_name_mismatch"
+
+
+def test_printed_name_that_is_not_the_official_owner_is_forged():
+    text = TEXT.replace(NAME, "Budi Santoso").replace(NAME.upper(), "BUDI SANTOSO")
+    official = compare(read_record(PAGE), text, "Budi Santoso")
+    assert official["code"] == "official_other_owner"
+    assert decide([official]) == "palsu"
+    assert decide([compare(read_record(PAGE), TEXT, "Budi Santoso")]) == "tidak_pasti"
 
 
 @pytest.mark.parametrize("text", [

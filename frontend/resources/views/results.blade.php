@@ -13,7 +13,7 @@
     'failed' => ['text-gray-500', 'bg-gray-500', 'alert-circle'],
     default => ['text-yellow-500', 'bg-yellow-500', 'alert-triangle'],
   };
-  $final_score = max(0, $final_score);
+  [$points, $possiblePoints, $scorePercent] = $certificate->check_score ?? [0, 0, 0];
    
   // Count metrics (only for external)
   $textMatchCount = count($match_scores ?? []);
@@ -33,7 +33,7 @@
 
   // Circle Animation Calculation for Blade
   $circumference = 352;
-  $dashOffset = $circumference - (($final_score / 100) * $circumference);
+  $dashOffset = $circumference - (($scorePercent / 100) * $circumference);
 @endphp
 
 @extends('layouts.app')
@@ -211,27 +211,32 @@
                     <div>
                       <h2 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">{{ __('results.overallStatus') }}</h2>
                       <p class="text-3xl font-extrabold {{ $statusColor }}">{{ $statusLabel }}</p>
-                      @if ($certificate->unclear_note)
+                      @if ($conclusion)
+                        <p class="mt-2 max-w-2xl text-base leading-relaxed text-[#222223] dark:text-[#FEFEFE] break-words">{{ $conclusion }}</p>
+                      @elseif ($certificate->unclear_note)
                         <p class="mt-1 text-lg font-medium text-[#222223] dark:text-[#FEFEFE]">{{ $certificate->unclear_note }}</p>
                       @endif
                     </div>
                   </div>
+                  @if ($possiblePoints)
                   <div class="text-center">
-                    <p class="text-sm text-gray-600 dark:text-gray-300 mb-2">{{ __('results.textMatchAverage') }}</p>
-                    <div class="relative w-32 h-32">
+                    <p class="text-sm text-gray-600 dark:text-gray-300 mb-2">{{ __('results.checkScore') }}</p>
+                    <div class="relative w-32 h-32 mx-auto">
                       <svg class="transform -rotate-90 w-32 h-32 drop-shadow-lg">
                         <circle cx="64" cy="64" r="56" stroke="currentColor" stroke-width="12" fill="none" class="text-gray-200 dark:text-[#3D3D3E]"></circle>
                         <circle cx="64" cy="64" r="56" stroke="currentColor" stroke-width="12" fill="none" 
                                 stroke-dasharray="352" 
                                 stroke-dashoffset="{{ $dashOffset }}" 
                                 stroke-linecap="round" 
-                                class="transition-all duration-1000 text-green-500"></circle>
+                                class="transition-all duration-1000 {{ $statusColor }}"></circle>
                       </svg>
                       <div class="absolute inset-0 flex items-center justify-center">
-                        <span class="text-3xl font-bold {{ $statusColor }}">{{ round($final_score) }}%</span>
+                        <span class="text-3xl font-bold {{ $statusColor }}">{{ $scorePercent }}%</span>
                       </div>
                     </div>
+                    <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ __('results.checkPoints', ['points' => $points, 'total' => $possiblePoints]) }}</p>
                   </div>
+                  @endif
                 </div>
                 
                 <div class="mt-8 grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -728,7 +733,12 @@
       </div>
       <div class="print-section-content">
         <p><strong>Status:</strong> <span class="{{ $status == 'verified' ? 'print-status-verified' : ($status == 'suspicious' ? 'print-status-warning' : 'print-status-error') }}">{{ $statusLabel }}</span></p>
-        <p><strong>{{ __('results.textMatchAverage') }}:</strong> <span class="print-score">{{ round($final_score) }}%</span></p>
+        @if ($conclusion)
+        <p>{{ $conclusion }}</p>
+        @endif
+        @if ($possiblePoints)
+        <p><strong>{{ __('results.checkScore') }}:</strong> <span class="print-score">{{ $scorePercent }}% ({{ __('results.checkPoints', ['points' => $points, 'total' => $possiblePoints]) }})</span></p>
+        @endif
         @foreach($checks ?? [] as $check)
         <p>{{ __('results.check_' . $check['key']) }}: {{ __('results.checkStatus_' . $check['status']) }}. {{ __('results.reason_' . $check['code']) }}</p>
         @endforeach

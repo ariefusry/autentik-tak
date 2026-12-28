@@ -124,6 +124,55 @@ class VerdictTest extends TestCase
             ->assertOk()->assertSee('Dalam Proses Verifikasi')->assertDontSee('Palsu');
     }
 
+    public function test_percentage_weighs_every_check_and_not_only_text(): void
+    {
+        $certificate = $this->certificate(['final_score' => 96, 'verdict' => 'tidak_pasti']);
+        $this->assertNull($certificate->check_score);
+        $checks = [
+            ['name', 'pass', 'text_match', 100], ['event_name', 'unclear', 'text_partial', 84], ['organizer', 'fail', 'text_mismatch', 50],
+            ['date', 'pass', 'date_match', null], ['event_evidence', 'unclear', 'evidence_not_found', null],
+            // Its score is not a percentage, so it must earn nothing
+            ['tamper', 'unclear', 'tamper_suspect', 1.8],
+            ['nim', 'skipped', 'nim_not_found', null], ['number', 'info', 'number_reused', null],
+        ];
+        $certificate->analysisResults()->create([
+            'checks' => array_map(fn ($c) => array_combine(['key', 'status', 'code', 'score'], $c), $checks),
+            'match_scores' => ['name' => 100], 'analysis_version' => 'v2.0',
+        ]);
+
+        $this->assertSame([43, 100, 43], $certificate->check_score);
+        $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")->assertOk()
+            ->assertSeeInOrder(['43%', '43 dari 100 poin', '20 dari 20 poin', '13 dari 15 poin', '0 dari 10 poin', '10 dari 10 poin', '0 dari 25 poin', '0 dari 20 poin']);
+        $this->get('/history')->assertOk()->assertSee('Skor semua pemeriksaan: 43%');
+    }
+
+    public function test_conclusion_is_shown_at_the_status_and_not_in_the_page_summary(): void
+    {
+        $certificate = $this->certificate(['final_score' => 90, 'verdict' => 'tidak_pasti']);
+        $analysis = $certificate->analysisResults()->create([
+            'checks' => [], 'match_scores' => [], 'analysis_version' => 'v2.0',
+            'verifikasi_ai' => "Simpulan: Nama <b>cocok</b>.\n\nWebinar data.\nSumber: https://a.id",
+        ]);
+        $this->assertSame("Webinar data.\nSumber: https://a.id", $analysis->page_summary);
+        $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")->assertOk()
+            ->assertSee('Nama <b>cocok</b>.')->assertSee('Webinar data.')->assertDontSee('Simpulan: ');
+
+        $analysis->verifikasi_ai = 'Teks lama';
+        $this->assertNull($analysis->conclusion);
+        $this->assertSame('Teks lama', $analysis->page_summary);
+    }
+
+    public function test_event_without_a_proven_date_earns_part_of_its_points(): void
+    {
+        $points = fn ($status, $code) => Certificate::checkPoints(['key' => 'event_evidence', 'status' => $status, 'code' => $code]);
+        $this->assertSame([[25, 25], [15, 25], [0, 25]], [$points('pass', 'evidence_course'), $points('unclear', 'evidence_no_date'), $points('unclear', 'evidence_not_found')]);
+        foreach (['id', 'en'] as $locale) {
+            foreach (['evidence_course', 'evidence_no_date'] as $code) {
+                $this->assertNotSame("results.reason_$code", __("results.reason_$code", [], $locale));
+            }
+        }
+    }
+
     public static function unclearChecks(): array
     {
         $clean = 'Tidak ada kejanggalan yang ditemukan';
