@@ -83,6 +83,21 @@ def test_plain_background_is_reported_as_not_testable():
     assert check(cover(certificate(texture=0), NAME))["code"] == "tamper_not_testable"
 
 
+@pytest.mark.parametrize("quality", [None, 95, 80])
+@pytest.mark.parametrize("texture", [0, 6.0])
+def test_cover_in_a_slightly_different_shade_is_suspect(quality, texture):
+    result = check(saved(cover(certificate(texture), NAME, color=(239, 231, 213)), quality))
+    assert (result["status"], result["code"]) == ("unclear", "tamper_suspect")
+    assert [region["text"] for region in result["regions"]] == ["Rina Wulandari"]
+
+
+@pytest.mark.parametrize("quality", [None, 80])
+def test_gradient_of_the_design_is_not_tampering(quality):
+    image = certificate(texture=0).astype(np.float32)
+    image += np.linspace(-30, 15, 1200)[None, :, None] + np.linspace(-15, 4, 800)[:, None, None]
+    assert check(saved(np.clip(image, 0, 255).astype(np.uint8), quality))["regions"] == []
+
+
 def test_preview_marks_the_area_only_when_there_is_one():
     image = cover(certificate(), NAME)
     assert draw_preview(image, []) is None
