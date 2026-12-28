@@ -296,6 +296,23 @@ class Certificate extends Model
     }
 
     /**
+     * The file info row as one line of text.
+     */
+    public static function fileInfoText(array $check): string
+    {
+        $day = fn ($value) => \Carbon\Carbon::parse($value)->locale(app()->getLocale())->isoFormat('D MMMM YYYY');
+
+        return implode(' ', array_filter([
+            $check['app'] ? __('results.fileApp', ['app' => $check['app']]) : null,
+            $check['created'] ? __('results.fileCreated', ['date' => $day($check['created'])]) : null,
+            $check['before_event'] ? __('results.fileBeforeEvent') : null,
+            $check['modified'] ? __('results.fileModified', ['date' => $day($check['modified'])]) : null,
+            $check['resaved'] ? __('results.fileResaved') : null,
+            __('results.reason_file_info'),
+        ]));
+    }
+
+    /**
      * Total of all checks as [points, possible points, percent]. Checks that could not be done do not count.
      * Not a chance of being authentic: one failed check can be enough for "palsu".
      */

@@ -173,6 +173,20 @@ class VerdictTest extends TestCase
         }
     }
 
+    public function test_file_info_is_shown_without_changing_the_score(): void
+    {
+        $certificate = $this->certificate(['final_score' => 100, 'verdict' => 'asli']);
+        $certificate->analysisResults()->create(['match_scores' => [], 'analysis_version' => 'v2.0', 'checks' => [
+            ['key' => 'name', 'status' => 'pass', 'code' => 'text_match', 'score' => 100],
+            ['key' => 'file', 'status' => 'info', 'code' => 'file_info', 'score' => null, 'app' => 'Photoshop',
+                'created' => '2025-06-01', 'modified' => '2025-09-15', 'before_event' => true, 'resaved' => false],
+        ]]);
+        $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")->assertOk()->assertSee('20 dari 20 poin')
+            ->assertSeeInOrder(['Info berkas', 'Aplikasi: Photoshop. Dibuat 1 Juni 2025. Itu sebelum tanggal kegiatan. Diubah 15 September 2025. Info ini mudah dihapus'])
+            ->assertDontSee('disimpan ulang');
+        $this->assertSame([20, 20, 100], $certificate->check_score);
+    }
+
     public static function unclearChecks(): array
     {
         $clean = 'Tidak ada kejanggalan yang ditemukan';

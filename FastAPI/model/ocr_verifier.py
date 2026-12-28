@@ -9,6 +9,7 @@ import numpy as np
 # Import global model loader
 from model.ocr_loader import processor, model, reader, device
 from model.conclusion import PREFIX, conclude
+from model.file_info import check_file_info
 from model.font_loader import predict_font
 from model.image_loader import load_image
 from model.llm_helper import summarize_page
@@ -267,6 +268,10 @@ def process_certificate(
     conclusion = conclude(result["verdict"], result["checks"], nearest, penyelenggara)
     verifikasi_text = f"{PREFIX}{conclusion}\n\n{verifikasi_text}"
 
+    info = check_file_info(file_data, event_date)
+    if info:
+        result["checks"].append(info)
+
     by_key = {check["key"]: check for check in result["checks"]}
     match_scores = {
         "name": by_key["name"]["score"],
@@ -319,6 +324,9 @@ def process_internal_certificate(
         check_nim([final_output] + [item["easyocr"] for item in final_texts], nim) if nim else None,
         official,
     )
+    info = check_file_info(file_data, (start or end).date() if start or end else None)
+    if info:
+        result["checks"].append(info)
     return {
         "verdict": result["verdict"],
         "checks": result["checks"],
