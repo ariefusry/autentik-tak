@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Certificate;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
 use App\Jobs\VerifyCertificateJob; // Job baru
@@ -30,6 +32,24 @@ class CertificateController extends Controller
     public function create()
     {
         return view('form');
+    }
+
+    /** Reads the certificate to fill in the form. Nothing is stored. */
+    public function suggest(Request $request)
+    {
+        $file = $request->validate(['berkas' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120'])['berkas'];
+
+        try {
+            $response = Http::timeout(45)
+                ->withHeaders(['X-Service-Token' => (string) config('services.fastapi.token')])
+                ->attach('berkas', $file->getContent(), 'berkas')
+                ->post(config('services.fastapi.url') . '/certificate/suggest');
+        } catch (ConnectionException) {
+            abort(503);
+        }
+        abort_unless($response->ok(), 503);
+
+        return response()->json($response->collect()->only(['nama_kegiatan', 'penyelenggara', 'tanggal_mulai', 'tanggal_selesai']));
     }
 
     public function store(Request $request)

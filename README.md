@@ -11,6 +11,8 @@ sebagai portofolio penerapan machine learning di sebuah situs web.
 ## Yang bisa dilakukan
 
 - **Cek eksternal** untuk sertifikat dari luar kampus. Pengguna perlu login.
+- **Isi formulir otomatis.** Nama kegiatan, penyelenggara, dan tanggal diambil dari sertifikat yang diunggah. Nama
+  peserta tetap diketik sendiri.
 - **Cek internal** untuk kegiatan Telkom University, dicocokkan dengan daftar hadir. Tidak perlu login.
 - **Halaman admin** untuk mengelola data kegiatan dan daftar hadir.
 - **Riwayat**, unduh laporan, bahasa Indonesia dan Inggris, serta tema terang dan gelap.

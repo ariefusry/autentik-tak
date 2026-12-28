@@ -51,6 +51,28 @@
           <a href="{{ route('internal.create') }}" class="font-semibold text-[#B62A2D] dark:text-[#f08a8c] underline">{{ __('internal.title') }}</a>
         </p>
 
+        <!-- File Upload -->
+        <div id="fileUploadSection" class="mb-8">
+          <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('form.fileUpload') }} <span class="text-red-500">*</span></label>
+          <div id="fileDropZone" class="relative glass-input border-2 border-dashed border-[#B62A2D]/30 rounded-2xl p-6 text-center hover:border-[#B62A2D] transition-all duration-300 hover:bg-white/80 dark:hover:bg-[#333334]/80">
+            <!-- Drag-over overlay -->
+            <div id="dropOverlay" class="pointer-events-none hidden absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-2xl bg-[#222223]/80 backdrop-blur-md border border-dashed border-[#B62A2D]">
+              <i data-lucide="paperclip" class="text-[#B62A2D]" style="width:32px;height:32px"></i>
+              <span class="text-sm md:text-base text-[#FEFEFE] font-medium tracking-wide">{{ __('form.dropHere') }}</span>
+            </div>
+            <input type="file" id="fileInput" name="berkas" accept=".jpg,.jpeg,.png,.pdf" class="hidden" />
+            <div id="fileDropper" class="cursor-pointer">
+              <i data-lucide="upload" class="mx-auto mb-3 text-gray-400" style="width:40px;height:40px"></i>
+              <p class="text-gray-600 dark:text-gray-400 text-sm mb-2">{{ __('form.fileUploadDesc') }}</p>
+              <button type="button" onclick="document.getElementById('fileInput').click()" class="mt-2 px-5 py-2 bg-[#B62A2D] text-white text-sm rounded-lg hover:bg-[#9a2426] transition-colors">{{ __('form.chooseFile') }}</button>
+            </div>
+            <div id="filePreviewContainer" class="mt-4"></div>
+            <button type="button" id="removeFileButton" class="hidden mt-4 px-4 py-2 bg-[#B62A2D] text-white rounded-lg hover:bg-[#9a2426] transition-colors mx-auto">{{ __('form.removeFile') }}</button>
+          </div>
+          <p id="autofillStatus" role="status" class="mt-3 font-semibold text-gray-700 dark:text-gray-200 empty:hidden"
+            data-url="{{ route('certificate.suggest') }}" data-reading="{{ __('form.autofillReading') }}" data-done="{{ __('form.autofillDone') }}" data-none="{{ __('form.autofillNone') }}"></p>
+        </div>
+
         <!-- TOP SECTION: Event Names (Full Width) -->
         <div class="mb-6">
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -114,26 +136,6 @@
                 {{ __('form.name') }} <span class="text-red-500">*</span>
               </label>
               <input type="text" name="nama" id="nameInput" placeholder="{{ __('form.namePlaceholder') }}" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all" required />
-            </div>
-
-            <!-- File Upload -->
-            <div id="fileUploadSection">
-              <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('form.fileUpload') }} <span class="text-red-500">*</span></label>
-              <div id="fileDropZone" class="relative glass-input border-2 border-dashed border-[#B62A2D]/30 rounded-2xl p-6 text-center hover:border-[#B62A2D] transition-all duration-300 hover:bg-white/80 dark:hover:bg-[#333334]/80">
-                <!-- Drag-over overlay -->
-                <div id="dropOverlay" class="pointer-events-none hidden absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-2xl bg-[#222223]/80 backdrop-blur-md border border-dashed border-[#B62A2D]">
-                  <i data-lucide="paperclip" class="text-[#B62A2D]" style="width:32px;height:32px"></i>
-                  <span class="text-sm md:text-base text-[#FEFEFE] font-medium tracking-wide">{{ __('form.dropHere') }}</span>
-                </div>
-                <input type="file" id="fileInput" name="berkas" accept=".jpg,.jpeg,.png,.pdf" class="hidden" />
-                <div id="fileDropper" class="cursor-pointer">
-                  <i data-lucide="upload" class="mx-auto mb-3 text-gray-400" style="width:40px;height:40px"></i>
-                  <p class="text-gray-600 dark:text-gray-400 text-sm mb-2">{{ __('form.fileUploadDesc') }}</p>
-                  <button type="button" onclick="document.getElementById('fileInput').click()" class="mt-2 px-5 py-2 bg-[#B62A2D] text-white text-sm rounded-lg hover:bg-[#9a2426] transition-colors">{{ __('form.chooseFile') }}</button>
-                </div>
-                <div id="filePreviewContainer" class="mt-4"></div>
-                <button type="button" id="removeFileButton" class="hidden mt-4 px-4 py-2 bg-[#B62A2D] text-white rounded-lg hover:bg-[#9a2426] transition-colors mx-auto">{{ __('form.removeFile') }}</button>
-              </div>
             </div>
 
             <!-- Confirmation Checkbox -->
