@@ -409,7 +409,8 @@
                     <div class="space-y-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
                     @foreach ($fontItems as $item)
                         @php
-                            $read = $item['easyocr'] ?? $item['trocr'] ?? '';
+                            // Older checks were read by EasyOCR and TrOCR
+                            $read = $item['text'] ?? $item['easyocr'] ?? $item['trocr'] ?? '';
                             $secondRead = $item['trocr'] ?? $read;
                             $font = $item['font'];
                             // Below this the guess is usually wrong, so no font is named

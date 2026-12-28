@@ -1,0 +1,73 @@
+{
+  "ocr": {
+    "tanggal": "2026-12-29",
+    "hasil": {
+      "fiktif, kiriman chat": {
+        "sertifikat": 10,
+        "kata_benar": 1.0,
+        "angka_benar": 1.0,
+        "detik_per_gambar": 0.7
+      },
+      "asli": {
+        "sertifikat": 8,
+        "kata_benar": 0.994,
+        "angka_benar": 1.0,
+        "detik_per_gambar": 1.7
+      },
+      "asli, kiriman chat": {
+        "sertifikat": 8,
+        "kata_benar": 0.998,
+        "angka_benar": 1.0,
+        "detik_per_gambar": 1.4
+      }
+    }
+  },
+  "font": {
+    "tanggal": "2026-12-29",
+    "hasil": {
+      "font": 20,
+      "font_sama_dikenali": 1.0,
+      "font_beda_dianggap_sama": 0.101
+    }
+  },
+  "tamper": {
+    "tanggal": "2026-12-29",
+    "hasil": {
+      "fiktif tanpa suntingan": {
+        "gambar": 20,
+        "tamper_plain_image": 4,
+        "tamper_not_testable": 2,
+        "tamper_none": 14
+      },
+      "nama diganti, kotak putih": {
+        "gambar": 20,
+        "tamper_plain_image": 2,
+        "tamper_name": 18
+      },
+      "nama diganti, kotak warna latar": {
+        "gambar": 20,
+        "tamper_plain_image": 4,
+        "tamper_name": 10,
+        "tamper_none": 6
+      },
+      "nama diganti, salinan latar": {
+        "gambar": 20,
+        "tamper_plain_image": 4,
+        "tamper_name": 3,
+        "tamper_none": 13
+      },
+      "nama diganti, hapus pintar": {
+        "gambar": 20,
+        "tamper_plain_image": 2,
+        "tamper_name": 9,
+        "tamper_not_testable": 2,
+        "tamper_none": 7
+      },
+      "asli milik sendiri": {
+        "gambar": 16,
+        "tamper_none": 12,
+        "tamper_not_testable": 4
+      }
+    }
+  }
+}

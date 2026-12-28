@@ -9,11 +9,11 @@ from model.text_evidence import add_boxes, add_evidence, locate_date, locate_tex
 
 
 def items(*texts):
-    return [{"easyocr": text, "trocr": text, "box": [0, i / 10, 1, (i + 1) / 10]} for i, text in enumerate(texts)]
+    return [{"text": text, "box": [0, i / 10, 1, (i + 1) / 10]} for i, text in enumerate(texts)]
 
 
 def texts(found):
-    return [item["easyocr"] for item in found]
+    return [item["text"] for item in found]
 
 
 CERTIFICATE = items("Diberikan kepada", "Rina Wulandari", "Webinar Keamanan", "Data Pribadi", "Rina Contoh, Ketua", "Minggu,", "23 Oktober", "2022")
@@ -42,7 +42,7 @@ def test_date_in_one_piece_split_or_year_only():
 
 def test_boxes_and_evidence_follow_the_image():
     image = np.full((400, 3000, 3), 255, np.uint8)
-    final = [{"easyocr": "Rina Wulandari", "trocr": "Rina"}]
+    final = [{"text": "Rina Wulandari"}]
     add_boxes(final, [{"bbox": {"x_min": 300, "y_min": 100, "x_max": 1500, "y_max": 200}}], image)
     checks = [{"key": "name"}, {"key": "tamper"}]
     add_evidence(checks, final, "Rina Wulandari", ["Webinar", None], ["Lab"], None)

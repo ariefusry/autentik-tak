@@ -29,9 +29,7 @@ ENV HOME=/home/user \
 WORKDIR $HOME/app
 
 # 3. Install Python Dependencies
-# Upgrade pip & install Torch CPU secara eksplisit agar image tidak bengkak
-RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel
 
 # Copy requirements dan install
 COPY --chown=user requirements.txt .

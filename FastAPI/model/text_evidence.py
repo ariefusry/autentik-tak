@@ -26,10 +26,6 @@ def page_image(image):
     return base64.b64encode(cv2.imencode(".jpg", cv2.cvtColor(small, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 82])[1].tobytes()).decode()
 
 
-def _readings(item):
-    return {item["easyocr"], item["trocr"]}
-
-
 def _part_score(text, value):
     """Kemiripan satu potongan teks dengan isian. Isian bisa terpecah ke beberapa potongan."""
     part, whole = _normalize(text), _normalize(value)
@@ -43,10 +39,10 @@ def locate_text(final_texts, values):
     values = [value for value in values if _normalize(value)]
     if not values:
         return []
-    whole = max(final_texts, key=lambda item: max(text_score(t, v) for t in _readings(item) for v in values), default=None)
-    if whole and max(text_score(t, v) for t in _readings(whole) for v in values) >= TEXT_PASS:
+    whole = max(final_texts, key=lambda item: max(text_score(item["text"], v) for v in values), default=None)
+    if whole and max(text_score(whole["text"], v) for v in values) >= TEXT_PASS:
         return [whole]
-    scores = [(max(_part_score(t, v) for t in _readings(item) for v in values), item) for item in final_texts]
+    scores = [(max(_part_score(item["text"], v) for v in values), item) for item in final_texts]
     parts = [item for score, item in scores if score >= TEXT_PASS]
     if parts:
         return parts[:MAX_PARTS]
@@ -57,13 +53,13 @@ def locate_text(final_texts, values):
 def locate_date(final_texts, day):
     if day is None:
         return []
-    exact = [item for item in final_texts if any(day in find_dates(text) for text in _readings(item))]
+    exact = [item for item in final_texts if day in find_dates(item["text"])]
     if exact:
         return exact[:1]
     for first, second in zip(final_texts, final_texts[1:]):
-        if day in find_dates(f'{first["easyocr"]} {second["easyocr"]}'):
+        if day in find_dates(f'{first["text"]} {second["text"]}'):
             return [first, second]
-    return [item for item in final_texts if any(str(day.year) in text for text in _readings(item))][:1]
+    return [item for item in final_texts if str(day.year) in item["text"]][:1]
 
 
 def add_evidence(checks, final_texts, nama, event_names, organizers, day):
@@ -75,4 +71,4 @@ def add_evidence(checks, final_texts, nama, event_names, organizers, day):
     }
     for check in checks:
         if found.get(check["key"]):
-            check["found"] = [{"text": item["easyocr"], "box": item["box"]} for item in found[check["key"]]]
+            check["found"] = [{"text": item["text"], "box": item["box"]} for item in found[check["key"]]]
