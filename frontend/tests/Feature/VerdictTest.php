@@ -207,8 +207,8 @@ class VerdictTest extends TestCase
         $page = "/certificate/{$certificate->id}/page";
         $this->get($page)->assertRedirect('/login');
         $response = $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")->assertOk()
-            ->assertSeeInOrder(['Isian Anda:', 'Budi Santoso', 'Potongan sertifikat: BUDI SANTOSO', 'Tidak ada teks yang mirip di sertifikat.', 'OCR &amp; Font', 'Potongan sertifikat: BUDI SANTOSO'], false);
-        $this->assertSame(4, substr_count($response->getContent(), $page . '"'));
+            ->assertSeeInOrder(['Isian Anda:', 'Budi Santoso', 'Potongan sertifikat: BUDI SANTOSO', 'Tidak ada teks yang mirip di sertifikat.', '<b>Nama</b>', 'Belum ada sertifikat Asli lain', 'Potongan sertifikat: BUDI SANTOSO'], false);
+        $this->assertSame(6, substr_count($response->getContent(), $page . '"'));
         $this->assertSame('gambar', $this->get($page)->assertOk()->getContent());
         $this->actingAs(User::factory()->create())->get($page)->assertNotFound();
     }
@@ -227,11 +227,40 @@ class VerdictTest extends TestCase
         $this->actingAs($this->user)->get($url)->assertOk()
             ->assertSeeInOrder(['Sistem membaca 4 teks', 'ada 3,', 'BUDI', 'Arimo, bold', 'WEBINAR', 'belum bisa dikenali', 'LAB', 'belum bisa dikenali'])
             ->assertDontSee(['Lobster', 'Pacifico', 'Hiasan', 'NO_REFERENCE', 'untuk kegiatan yang sama']);
+    }
 
-        $other = $this->certificate()->ocrResults()->create(['ocr_engine' => 'x', 'ocr_text' => '', 'ocr_details' => [$item('SITI', 'Arimo', 0.9)]]);
-        $this->get($url)->assertOk()->assertSee('Font ini juga muncul di pengecekan lain');
-        $other->update(['ocr_details' => [$item('SITI', 'Roboto', 0.9)]]);
-        $this->get($url)->assertOk()->assertSee('Font ini belum muncul di pengecekan lain')->assertDontSee('MISMATCH');
+    public function test_font_is_compared_with_earlier_authentic_certificates_of_the_event(): void
+    {
+        $font = fn (int ...$values) => base64_encode(pack('c*', ...$values));
+        $check = fn ($key, $signature) => ['key' => $key, 'status' => 'pass', 'code' => 'text_match', 'found' => [['text' => 'X', 'box' => [0, 0, 1, 1]]], 'font_signature' => $signature];
+        $add = function (array $certificate, array $checks = []) {
+            $new = $this->certificate($certificate);
+            $new->analysisResults()->create(['checks' => $checks, 'verifikasi_ai' => '']);
+
+            return $new;
+        };
+        $name = $check('name', $font(100, 10, 0));
+        $add(['verdict' => 'asli', 'file_hash' => 'a'], [$name, $check('date', $font(0, 0, 90))]);
+        $add(['verdict' => 'asli', 'file_hash' => 'a'], [$name, $check('date', $font(0, 0, 90))]);
+        $add(['verdict' => 'asli', 'file_hash' => 'b'], [$check('name', $font(0, 100, 0))]);
+        $add(['verdict' => 'tidak_pasti', 'file_hash' => 'c'], [$name]);
+        $add(['verdict' => 'asli', 'file_hash' => 'd', 'nama_kegiatan' => 'Lain'], [$name]);
+        $add(['verdict' => 'asli', 'file_hash' => 'mine'], [$name]);
+        $certificate = $this->certificate(['file_hash' => 'mine', 'verdict' => 'tidak_pasti', 'final_score' => 0]);
+        $add(['verdict' => 'asli', 'file_hash' => 'later'], [$name]);
+        $checks = [$check('name', $font(90, 0, 5)), $check('date', $font(90, 0, 0)), $check('organizer', $font(1, 1, 1)), $check('event_name', null)];
+
+        $this->assertSame(['certificates' => 2, 'fields' => [
+            'name' => ['status' => 'same', 'same' => 1, 'total' => 2],
+            'date' => ['status' => 'different', 'same' => 0, 'total' => 1],
+            'organizer' => ['status' => 'unclear', 'same' => 0, 'total' => 0],
+            'event_name' => ['status' => 'unclear', 'same' => 0, 'total' => 0],
+        ]], $certificate->fontComparison($checks));
+
+        $certificate->analysisResults()->create(['checks' => $checks, 'verifikasi_ai' => '']);
+        $certificate->ocrResults()->create(['ocr_engine' => 'x', 'ocr_text' => '', 'ocr_details' => [['easyocr' => 'X', 'trocr' => 'X', 'box' => [0, 0, 1, 1]]]]);
+        $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")->assertOk()
+            ->assertSeeInOrder(['Dibandingkan dengan 2 sertifikat', 'Sama dengan 1 dari 2 sertifikat', 'Berbeda', 'Tidak bisa dibandingkan', 'Font berbeda belum tentu palsu']);
     }
 
     public static function unclearChecks(): array

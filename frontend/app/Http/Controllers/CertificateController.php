@@ -106,68 +106,6 @@ class CertificateController extends Controller
 
         $ocr = $certificate->ocrResults()->latest()->first();
         $analysis = $certificate->analysisResults()->latest()->first();
-        
-        // Ambil data ocr_details asli
-        $ocrDetails = $ocr->ocr_details ?? [];
-
-        // --- LOGIKA VALIDASI FONT (OPTIMIZED) ---
-        // 1. Cari font dari sertifikat lain dengan nama kegiatan yang sama
-        $existingFonts = [];
-        $otherCertificates = Certificate::where('nama_kegiatan', $certificate->nama_kegiatan)
-            ->where('id', '!=', $certificate->id) // Jangan bandingkan dengan diri sendiri
-            ->whereHas('ocrResults')
-            ->with('ocrResults')
-            ->get();
-
-        foreach ($otherCertificates as $otherCert) {
-            foreach ($otherCert->ocrResults as $otherOcr) {
-                $otherDetails = $otherOcr->ocr_details ?? [];
-                foreach ($otherDetails as $detail) {
-                    if (!empty($detail['font']['class'])) {
-                        $existingFonts[] = $detail['font']['class'];
-                    }
-                }
-            }
-        }
-        $existingFonts = array_unique($existingFonts); // Hilangkan duplikasi
-
-        // 2. Lakukan perbandingan font pada sertifikat saat ini
-        foreach ($ocrDetails as &$item) {
-        
-            if (empty($item['font']) || empty($item['font']['class'])) {
-                continue;
-            }
-        
-            $confidence = (float) ($item['font']['confidence'] ?? 0);
-            $detectedFont = trim($item['font']['class']);
-        
-            // 1️⃣ UNKNOWN hanya untuk confidence rendah
-            if ($confidence < 0.2) {
-                $item['font']['class'] = 'UNKNOWN';
-                $item['font']['status'] = 'unknown';
-                continue;
-            }
-        
-            // 2️⃣ Jika belum ada reference font sama sekali
-            if (empty($existingFonts)) {
-                $item['font']['status'] = 'no_reference';
-                $item['font']['reference_font'] = null;
-                continue;
-            }
-        
-            // 3️⃣ Bandingkan dengan reference
-            if (in_array($detectedFont, $existingFonts)) {
-                $item['font']['status'] = 'match';
-            } else {
-                $item['font']['status'] = 'mismatch';
-            }
-        
-            $item['font']['reference_font'] = implode(', ', $existingFonts);
-        }
-
-
-
-        // --- END LOGIKA VALIDASI FONT ---
 
         return view('results', [
             'certificate' => $certificate,
@@ -178,7 +116,7 @@ class CertificateController extends Controller
             'ocr_text' => $ocr->ocr_text ?? '',
             'google_results' => $analysis->google_results ?? [],
             'font_results' => $analysis->font_results ?? [],
-            'ocr_details' => $ocrDetails, // Kirim ocrDetails yang sudah diperbarui statusnya
+            'ocr_details' => $ocr->ocr_details ?? [],
         ]);
     }
 

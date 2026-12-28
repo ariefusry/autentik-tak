@@ -98,6 +98,62 @@ class Certificate extends Model
     }
 
     /**
+     * Compares the font of each text with earlier "asli" certificates of the same event.
+     * Information only: it does not change the verdict or the score.
+     */
+    public function fontComparison(array $checks): array
+    {
+        $signatures = array_filter(array_column($checks, 'font_signature', 'key'));
+        $earlier = static::where('certificate_type', 'external')
+            ->where('nama_kegiatan', $this->nama_kegiatan)
+            ->where('verdict', 'asli')
+            ->where('id', '<', $this->id)
+            ->when($this->file_hash, fn ($query) => $query->where(fn ($other) => $other->whereNull('file_hash')->orWhere('file_hash', '!=', $this->file_hash)))
+            ->with('analysisResults')
+            ->latest('id')->take(20)->get()
+            // The same file checked twice counts once
+            ->unique(fn ($other) => $other->file_hash ?? $other->id)
+            ->map(fn ($other) => array_filter(array_column($other->analysisResults->sortByDesc('id')->first()->checks ?? [], 'font_signature', 'key')))
+            ->filter();
+
+        $fields = [];
+        foreach ($checks as $check) {
+            if (empty($check['found'])) {
+                continue;
+            }
+            $others = $earlier->pluck($check['key'])->filter();
+            $mine = $signatures[$check['key']] ?? null;
+            $same = $mine ? $others->filter(fn ($other) => self::fontSimilarity($mine, $other) >= config('services.fonts.match'))->count() : 0;
+            $fields[$check['key']] = [
+                'status' => !$mine || $others->isEmpty() ? 'unclear' : ($same ? 'same' : 'different'),
+                'same' => $same,
+                'total' => $others->count(),
+            ];
+        }
+
+        return ['certificates' => $earlier->count(), 'fields' => $fields];
+    }
+
+    /**
+     * Cosine similarity of two signatures from FastAPI/model/font_signature.py.
+     */
+    private static function fontSimilarity(string $first, string $second): float
+    {
+        [$a, $b] = [array_values(unpack('c*', base64_decode($first))), array_values(unpack('c*', base64_decode($second)))];
+        if (count($a) !== count($b)) {
+            return 0;
+        }
+        $dot = $lengthA = $lengthB = 0;
+        foreach ($a as $i => $value) {
+            $dot += $value * $b[$i];
+            $lengthA += $value ** 2;
+            $lengthB += $b[$i] ** 2;
+        }
+
+        return $lengthA && $lengthB ? $dot / sqrt($lengthA * $lengthB) : 0;
+    }
+
+    /**
      * Number such as "No. 756/AKDL/LABIF/2025" in the text read from a certificate.
      */
     public static function findNumber(?string $text): ?string

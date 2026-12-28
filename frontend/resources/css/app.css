@@ -1890,3 +1890,55 @@ body:not(.splash-active) .hero-btn {
     top: 0;
     max-width: none;
 }
+
+/* The whole certificate with boxes around its texts (partials/certificate-boxes) */
+.certificate-boxes {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    border-radius: 0.5rem;
+}
+
+.certificate-boxes img {
+    display: block;
+    width: 100%;
+}
+
+.certificate-box {
+    position: absolute;
+    top: 0;
+    outline: 1px solid rgba(34, 34, 35, 0.45);
+}
+
+.certificate-box-labelled {
+    outline: 3px solid var(--box);
+}
+
+.certificate-box-labelled b {
+    position: absolute;
+    bottom: 100%;
+    left: -3px;
+    padding: 1px 6px;
+    background: var(--box);
+    color: #111;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.certificate-box-labelled.label-under b {
+    top: 100%;
+    bottom: auto;
+}
+
+@media (max-width: 640px) {
+    .certificate-box-labelled {
+        outline-width: 2px;
+    }
+
+    .certificate-box-labelled b {
+        left: -2px;
+        padding: 0 3px;
+        font-size: 0.625rem;
+    }
+}

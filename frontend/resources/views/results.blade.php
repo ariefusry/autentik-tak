@@ -381,6 +381,30 @@
                     </div>
                 </div>
 
+                @if ($hasBoxes)
+                    @php $fonts = $certificate->fontComparison($checks); @endphp
+                    @include('partials.certificate-boxes')
+                    <section class="my-6 p-5 rounded-xl border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300">
+                        <h4 class="font-bold text-[#222223] dark:text-[#FEFEFE]">{{ __('results.fontCompareTitle') }}</h4>
+                        @if ($fonts['certificates'])
+                            <p class="mt-1">{{ __('results.fontCompareBasis', ['count' => $fonts['certificates']]) }}</p>
+                            <dl class="mt-3 space-y-2">
+                                @foreach ($fonts['fields'] as $key => $font)
+                                    <div class="flex flex-wrap justify-between gap-x-4">
+                                        <dt class="font-medium">{{ __('results.check_' . $key) }}</dt>
+                                        <dd class="font-semibold {{ ['same' => 'text-green-700 dark:text-green-400', 'different' => 'text-yellow-700 dark:text-yellow-400'][$font['status']] ?? '' }}">{{ __('results.fontCompare_' . $font['status'], $font) }}</dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                            @if (in_array('different', array_column($fonts['fields'], 'status'), true))
+                                <p class="mt-3">{{ __('results.fontCompareLook') }}</p>
+                            @endif
+                        @else
+                            <p class="mt-1">{{ __('results.fontCompareNone') }}</p>
+                        @endif
+                    </section>
+                @endif
+
                 @if ($fontItems)
                     <div class="space-y-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
                     @foreach ($fontItems as $item)
@@ -403,9 +427,6 @@
                                 <p class="mt-1 break-words"><span class="font-semibold">{{ __('results.secondReading') }}:</span> {{ $secondRead }}</p>
                             @endif
                             <p class="mt-1 break-words"><span class="font-semibold">{{ __('results.similarFont') }}:</span> {{ $fontKnown ? $fontName : __('results.fontUnknown') }}</p>
-                            @if ($fontKnown && in_array($font['status'] ?? null, ['match', 'mismatch'], true))
-                                <p class="mt-1">{{ __('results.font_' . $font['status']) }}</p>
-                            @endif
                         </div>
                     @endforeach
                     </div>
