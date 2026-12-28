@@ -92,13 +92,17 @@
             <!-- Start Date + End Date (2 columns) -->
             <div id="dateFieldsWrapper" class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('form.startDate') }} <span class="text-red-500" id="startDateRequired">*</span></label>
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2" for="startDate"><span id="startDateLabel">{{ __('form.startDate') }}</span> <span class="text-red-500" id="startDateRequired">*</span></label>
                 <input type="date" name="tanggal_mulai" id="startDate" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all bg-gray-50 dark:bg-gray-800/50" required />
               </div>
-              <div>
-                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('form.endDate') }} <span class="text-red-500" id="endDateRequired">*</span></label>
+              <div id="endDateField">
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2" for="endDate">{{ __('form.endDate') }} <span class="text-red-500" id="endDateRequired">*</span></label>
                 <input type="date" name="tanggal_selesai" id="endDate" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all bg-gray-50 dark:bg-gray-800/50" required />
               </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <input type="checkbox" id="singleDate" class="h-5 w-5 text-[#B62A2D] border-gray-300 rounded focus:ring-[#B62A2D]" />
+              <label for="singleDate" class="text-sm text-gray-700 dark:text-gray-300">{{ __('form.singleDate') }}</label>
             </div>
           </div>
 
@@ -187,6 +191,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const fieldLabels = {
     'nama': '{{ __("form.name") }}',
     'penyelenggara': '{{ __("form.organizer") }}',
+    'tanggal_kegiatan': '{{ __("form.eventDate") }}',
     'tanggal_mulai': '{{ __("form.startDate") }}',
     'tanggal_selesai': '{{ __("form.endDate") }}',
     'nama_kegiatan': '{{ __("form.eventName") }}',
@@ -269,6 +274,22 @@ document.addEventListener('DOMContentLoaded', function() {
   // Checkbox listener
   const checkbox = document.getElementById('confirmData');
   checkbox.addEventListener('change', () => removeErrorState(checkbox));
+
+  // One-day events have a single date, sent as tanggal_kegiatan
+  const singleDate = document.getElementById('singleDate');
+  const startDate = document.getElementById('startDate');
+  const endDate = document.getElementById('endDate');
+  function applySingleDate() {
+    const single = singleDate.checked;
+    startDate.name = single ? 'tanggal_kegiatan' : 'tanggal_mulai';
+    document.getElementById('startDateLabel').textContent = fieldLabels[startDate.name];
+    document.getElementById('endDateField').classList.toggle('hidden', single);
+    endDate.disabled = single;
+    endDate.required = !single;
+    removeErrorState(endDate);
+  }
+  singleDate.addEventListener('change', applySingleDate);
+  applySingleDate(); // The browser may restore the checkbox after going back
 
   // Submit button click handler (NOT form submit - full control, no race conditions)
   const submitBtn = document.getElementById('submitBtn');

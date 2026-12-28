@@ -88,6 +88,7 @@
     "form.academicYear": "Academic Year",
     "form.academicYearPlaceholder": "Select academic year",
     "form.startDate": "Start Date",
+    "form.singleDate": "Only one date (no end date)",
     "form.endDate": "End Date",
     "form.additionalInfo": "Additional Information",
     "form.organizer": "Organizer",

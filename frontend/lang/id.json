@@ -88,6 +88,7 @@
     "form.academicYear": "Tahun Ajaran",
     "form.academicYearPlaceholder": "Pilih tahun akademik",
     "form.startDate": "Tanggal Mulai",
+    "form.singleDate": "Hanya satu tanggal (tidak ada tanggal selesai)",
     "form.endDate": "Tanggal Selesai",
     "form.additionalInfo": "Informasi Tambahan",
     "form.organizer": "Penyelenggara",
