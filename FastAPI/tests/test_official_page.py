@@ -36,6 +36,16 @@ def test_official_link_is_read_from_the_qr():
     assert find_official_link(qr(LINK)) == LINK
 
 
+def test_small_blurred_qr_is_still_read():
+    small = cv2.resize(qr(LINK), None, fx=0.2, fy=0.2, interpolation=cv2.INTER_AREA)
+    assert find_official_link(cv2.imdecode(cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 70])[1], 1)) == LINK
+
+
+def test_official_qr_is_found_next_to_another_qr():
+    image = np.hstack([qr("https://contoh.test/"), qr(LINK)])
+    assert find_official_link(image) == LINK
+
+
 @pytest.mark.parametrize("link", [
     "http://igracias.telkomuniversity.ac.id/LACValidation/index.php",
     "https://igracias.telkomuniversity.ac.id.contoh.test/LACValidation/index.php",

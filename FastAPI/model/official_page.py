@@ -8,8 +8,8 @@ from collections import Counter
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
-import cv2
 import httpx
+import zxingcpp
 
 from model.verdict import _check, _normalize, check_text, find_dates
 
@@ -28,18 +28,8 @@ def _is_official(link):
 
 def find_official_link(image):
     """Tautan resmi dari QR di gambar, atau None."""
-    detector = cv2.QRCodeDetector()
-    # Pembaca QR peka terhadap ukuran: berkas besar dicoba lebih kecil, berkas kecil diperbesar
-    for scale in (1, 0.7) if max(image.shape[:2]) > 2000 else (1, 2):
-        way = cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC
-        picture = image if scale == 1 else cv2.resize(image, None, fx=scale, fy=scale, interpolation=way)
-        try:
-            links = detector.detectAndDecodeMulti(picture)[1]
-        except cv2.error:
-            continue
-        if any(links):
-            return next(filter(_is_official, links), None)
-    return None
+    codes = zxingcpp.read_barcodes(image, formats=zxingcpp.BarcodeFormat.QRCode)
+    return next((code.text for code in codes if _is_official(code.text)), None)
 
 
 def fetch_page(link):
