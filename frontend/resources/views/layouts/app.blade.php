@@ -131,6 +131,10 @@
     };
   </script>
   
+  <script>
+    window.pickerText = {{ Js::from(collect(['search', 'none', 'required', 'pickDate', 'today', 'clear', 'prevMonth', 'nextMonth', 'prevYear', 'nextYear'])->mapWithKeys(fn ($key) => [$key => __('common.picker_' . $key)])) }};
+  </script>
+
   <!-- Page Transition Script (with Sheriff Loading) -->
   <script>
     document.addEventListener('DOMContentLoaded', function() {

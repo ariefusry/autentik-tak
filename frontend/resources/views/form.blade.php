@@ -97,7 +97,7 @@
               </div>
               <div id="endDateField">
                 <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2" for="endDate">{{ __('form.endDate') }} <span class="text-red-500" id="endDateRequired">*</span></label>
-                <input type="date" name="tanggal_selesai" id="endDate" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all bg-gray-50 dark:bg-gray-800/50" required />
+                <input type="date" name="tanggal_selesai" id="endDate" data-after="startDate" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all bg-gray-50 dark:bg-gray-800/50" required />
               </div>
             </div>
             <div class="flex items-center gap-3">
