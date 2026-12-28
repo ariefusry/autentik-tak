@@ -119,4 +119,5 @@ Keduanya juga dijalankan GitHub Actions setiap kali ada push.
 frontend/             situs Laravel
 FastAPI/              layanan AI
 FastAPI/evaluation/   pengukuran OCR, font, dan deteksi suntingan
+docs/                 gambar untuk README dan logo
 ```

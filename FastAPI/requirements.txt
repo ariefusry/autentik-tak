@@ -5,7 +5,6 @@ Pillow
 rapidocr>=3.10.1
 opencv-python-headless
 
-joblib
 rapidfuzz
 
 
@@ -13,9 +12,6 @@ pypdfium2
 zxing-cpp>=3.2.2
 
 httpx
-
-sqlalchemy
-pymysql
 
 albumentations
 
