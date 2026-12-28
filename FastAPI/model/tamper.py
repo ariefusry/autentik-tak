@@ -20,6 +20,9 @@ import cv2
 import numpy as np
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
+from rapidfuzz import fuzz
+
+from model.verdict import TEXT_PASS, _normalize, text_score
 
 SUSPECT = float(os.getenv("TAMPER_SUSPECT", "0.6"))
 FAIL = float(os.getenv("TAMPER_FAIL") or "inf")
@@ -30,6 +33,8 @@ MIN_NOISE = float(os.getenv("TAMPER_MIN_NOISE", "0.05"))
 SHADE_GAP = float(os.getenv("TAMPER_SHADE_GAP", "1.5"))
 # Di bawah selisih ini dua latar dianggap satu warna.
 CONTINUES = 0.75
+# Bagian latar di sekitar nama yang warnanya sama persis (beda paling banyak 1).
+PLAIN_SHARE = float(os.getenv("TAMPER_PLAIN_SHARE", "0.98"))
 
 MIN_TEXT_HEIGHT = 12
 MIN_PIXELS = 80
@@ -143,6 +148,34 @@ def find_patches(image, texts):
     return regions, tested
 
 
+def _is_plain(image, box):
+    x0, y0, x1, y1 = box
+    reach = int(1.2 * (y1 - y0))
+    area = image[max(0, y0 - reach):y1 + reach, max(0, x0 - reach):x1 + reach].astype(np.int16)
+    away = np.abs(area - np.median(area.reshape(-1, 3), axis=0)).max(axis=2)
+    ink = cv2.dilate((away > 14).astype(np.uint8), np.ones((17, 17))) > 0
+    rest = away[~ink]
+    return len(rest) >= MIN_PIXELS and float((rest <= 1).mean()) >= PLAIN_SHARE
+
+
+def name_can_be_replaced_unseen(data, image, texts, name):
+    """Nama hanya berupa gambar di latar polos: kotak sewarna di atasnya tidak meninggalkan beda piksel."""
+    if data[:1024].lstrip().startswith(b"%PDF"):
+        document = pdfium.PdfDocument(data)
+        try:
+            if text_score(document[0].get_textpage().get_text_range(), name) >= TEXT_PASS:
+                return False
+        finally:
+            document.close()
+    # OCR bisa memecah nama menjadi beberapa potong
+    return any(
+        len(_normalize(text)) >= 4
+        and fuzz.partial_ratio(_normalize(text), _normalize(name)) >= TEXT_PASS
+        and _is_plain(image, box)
+        for text, box in texts
+    )
+
+
 def _is_opaque_cover(obj):
     if obj.type == raw.FPDF_PAGEOBJ_IMAGE:
         # Gambar tembus pandang (logo, tanda tangan) tidak menutupi teks.
@@ -197,7 +230,8 @@ def _overlap(box, other):
     return wide * tall / area if wide > 0 and tall > 0 and area > 0 else 0.0
 
 
-def check_tamper(data, image, texts):
+def check_tamper(data, image, texts, name=None):
+    """name diisi kalau nama hanya dibaca dari berkas, tanpa daftar hadir sebagai pembanding."""
     covered = find_covered_text(data) if data[:1024].lstrip().startswith(b"%PDF") else []
     patches, tested = find_patches(image, texts)
     top = max((region["score"] for region in patches if region["score"] is not None), default=None)
@@ -207,6 +241,8 @@ def check_tamper(data, image, texts):
         status, code = "fail", "tamper_patch"
     elif patches:
         status, code = "unclear", "tamper_suspect"
+    elif name and name_can_be_replaced_unseen(data, image, texts, name):
+        status, code = "unclear", "tamper_plain_image"
     elif tested:
         status, code = "pass", "tamper_none"
     else:

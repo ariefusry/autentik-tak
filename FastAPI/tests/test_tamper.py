@@ -151,5 +151,30 @@ def test_pdf_with_covered_text_fails():
     assert all(0 <= value <= 1 for value in result["regions"][0]["box"])
 
 
+def code_for(image, data=b"", name="Rina Wulandari"):
+    return check_tamper(data, image, [NAME, EVENT], name)["code"]
+
+
+@pytest.mark.parametrize("quality", [None, 95, 80])
+def test_name_in_a_plain_picture_cannot_be_trusted(quality):
+    assert code_for(saved(certificate(texture=0), quality)) == "tamper_plain_image"
+    assert code_for(saved(certificate(), quality)) == "tamper_none"
+
+
+def test_plain_picture_is_fine_when_the_name_comes_from_the_attendance_list():
+    assert code_for(certificate(texture=0), name=None) == "tamper_not_testable"
+
+
+def test_plain_pdf_is_fine_when_the_name_is_real_text():
+    image = certificate(texture=0)
+    assert code_for(image, text_pdf(), "Budi Santoso") == "tamper_not_testable"
+    assert code_for(image, text_pdf(), "Rina Wulandari") == "tamper_plain_image"
+
+
+def test_plain_picture_rule_can_be_turned_off(monkeypatch):
+    monkeypatch.setattr(tamper, "PLAIN_SHARE", 2.0)
+    assert code_for(certificate(texture=0)) == "tamper_not_testable"
+
+
 def test_text_on_top_of_a_plate_is_a_normal_pdf():
     assert find_covered_text(text_pdf(plate_first=True)) == []
