@@ -126,7 +126,8 @@ class VerdictTest extends TestCase
 
     public function test_external_form_offers_a_single_date(): void
     {
-        $this->actingAs($this->user)->get('/form')->assertOk()->assertSee('id="singleDate"', false)->assertSee('Hanya satu tanggal');
+        $this->actingAs($this->user)->get('/form')->assertOk()->assertSee('id="singleDate"', false)->assertSee('Hanya satu tanggal')
+            ->assertSee('maksimal 5 MB')->assertDontSee('readonly', false);
     }
 
     public function test_external_check_opens_the_progress_page_until_it_is_done(): void

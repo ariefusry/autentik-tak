@@ -66,7 +66,7 @@
             <!-- Event Name (EN) -->
             <div id="eventNameEngWrapper">
               <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ __('form.eventNameEng') }}</label>
-              <input type="text" name="nama_kegiatan_inggris" id="eventNameEng" placeholder="{{ __('form.eventNameEngPlaceholder') }}" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all bg-gray-50 dark:bg-gray-800/50" readonly />
+              <input type="text" name="nama_kegiatan_inggris" id="eventNameEng" placeholder="{{ __('form.eventNameEngPlaceholder') }}" class="w-full px-4 py-3 rounded-lg glass-input focus:ring-2 focus:ring-[#B62A2D] focus:border-transparent transition-all" />
             </div>
           </div>
         </div>

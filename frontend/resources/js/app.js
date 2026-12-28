@@ -190,7 +190,7 @@ window.addEventListener("DOMContentLoaded", () => {
     const fileDropper = document.getElementById("fileDropper");
 
     const allowedTypes = ["image/jpeg", "image/png", "application/pdf"];
-    const maxSize = 2 * 1024 * 1024; // 2MB
+    const maxSize = 5 * 1024 * 1024; // Same limit as the server
 
     function clearPreview() {
         if (filePreviewWrap) filePreviewWrap.innerHTML = "";
@@ -234,7 +234,7 @@ window.addEventListener("DOMContentLoaded", () => {
     function handleFile(file) {
         if (!file) return;
         if (file.size > maxSize) {
-            alert("File too large. Max 2 MB");
+            alert("File too large. Max 5 MB");
             fileInput.value = "";
             clearPreview();
             return;
