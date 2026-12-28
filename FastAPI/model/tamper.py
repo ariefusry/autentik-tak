@@ -8,6 +8,8 @@ Tiga tanda yang dicari:
 3. Warna: latar teks sedikit lebih terang atau lebih gelap daripada semua sisi di luarnya.
    Mata baru melihatnya kalau gamma dinaikkan; di sini selisihnya dihitung langsung.
 
+Pelat warna juga dicurigai kalau hanya nama yang memilikinya dan tidak ada teks lain yang berpelat.
+
 Latar yang memang polos tidak bisa dinilai dengan cara kedua, hanya dengan cara ketiga.
 Timpaan dengan warna yang persis sama di latar polos tidak bisa ditemukan. Cara kedua dan
 ketiga hanya menghasilkan "tidak bisa dipastikan", kecuali TAMPER_FAIL diisi untuk cara kedua.
@@ -35,6 +37,8 @@ SHADE_GAP = float(os.getenv("TAMPER_SHADE_GAP", "1.5"))
 CONTINUES = 0.75
 # Di antara huruf yang rapat hanya ada tepi huruf yang buram, bukan latar.
 MIN_CORE_SHARE = 0.08
+# Selisih warna dibanding simpangan baku latar teks itu sendiri.
+MIN_GAP_TO_SPREAD = 0.9
 # Bagian latar di sekitar nama yang warnanya sama persis (beda paling banyak 1).
 PLAIN_SHARE = float(os.getenv("TAMPER_PLAIN_SHARE", "0.98"))
 
@@ -77,11 +81,17 @@ def _patch_score(gray, image, box):
     gap = np.abs(np.median(colors[inner], axis=0) - np.median(colors[outer], axis=0)).max()
     if gap > MAX_COLOR_GAP:
         return 0.0
-    return float(np.log2((noise_out + 0.05) / (noise_in + 0.05)))
+    score = np.log2((noise_out + 0.05) / (noise_in + 0.05))
+    # Pola jarang seperti titik bisa kebetulan tertutup huruf semua. Noise yang merata tidak.
+    spread_in = np.percentile(noise[inner], 75)
+    spread_out = min(np.percentile(noise[outer & side], 75) for side in sides if (outer & side).sum() >= MIN_PIXELS)
+    return float(min(score, np.log2((spread_out + 0.05) / (spread_in + 0.05))))
 
 
-def _shade_gap(gray, image, box):
-    """Selisih warna latar teks dengan sisi luar yang paling mirip. 0 kalau arahnya tidak sama di semua sisi."""
+def _shade_gap(gray, image, box, limit):
+    """Selisih warna latar teks dengan sisi luar yang paling mirip. 0 kalau arahnya tidak sama di semua sisi.
+
+    Selisih di atas limit dianggap pelat dari desain dan hasilnya juga 0."""
     x0, y0, x1, y1 = box
     height = y1 - y0
     pad, reach, skip = max(2, int(0.1 * height)), max(12, int(1.2 * height)), max(4, int(0.35 * height))
@@ -116,11 +126,14 @@ def _shade_gap(gray, image, box):
         thirds = [shade(inside & (xs >= x0 + i * third) & (xs < x0 + (i + 1) * third)) for i in range(3)]
         if inset and any(part is None for part in thirds):
             continue
-        found = max(found, _even_gap([shade(inside), *thirds], outer))
+        gap = _even_gap([shade(inside), *thirds], outer, limit)
+        # Selisih yang kalah dari sebaran warnanya sendiri berasal dari bercak JPEG di sekitar huruf
+        if gap and gap >= MIN_GAP_TO_SPREAD * colors[inside & ~ink].std(axis=0).max():
+            found = max(found, gap)
     return found
 
 
-def _even_gap(inner, outer):
+def _even_gap(inner, outer, limit):
     """inner: warna seluruh bagian dalam, lalu sepertiga kiri, tengah, dan kanannya."""
     if inner[0] is None or len(outer) < 3:
         return 0.0
@@ -131,7 +144,7 @@ def _even_gap(inner, outer):
         ends = np.abs(gaps[2:]).max(axis=1)
         if ends.min() < CONTINUES < ends.max():
             gaps = np.delete(gaps, 2 + ends.argmin(), axis=0)
-    if np.abs(gaps).max() > MAX_COLOR_GAP:
+    if np.abs(gaps).max() > limit:
         return 0.0
     same_direction = (gaps > 0).all(axis=0) | (gaps < 0).all(axis=0)
     gap = (np.abs(gaps).min(axis=0) * same_direction).reshape(2, 3).min(axis=0).max()
@@ -143,18 +156,41 @@ def _even_gap(inner, outer):
     return float(gap)
 
 
-def find_patches(image, texts):
+def _is_name(text, name):
+    # OCR bisa memecah nama menjadi beberapa potong
+    return len(_normalize(text)) >= 4 and fuzz.partial_ratio(_normalize(text), _normalize(name)) >= TEXT_PASS
+
+
+def _visible_gap(gray, image, box):
+    """Seperti _shade_gap tanpa batas atas. Kotak penutup bisa lebih pendek dari teks barunya, jadi tiap paruh diukur juga."""
+    x0, y0, x1, y1 = box
+    middle = (x0 + x1) // 2
+    return max(_shade_gap(gray, image, part, float("inf")) for part in (box, (x0, y0, middle, y1), (middle, y0, x1, y1)))
+
+
+def _only_name_has_plate(gray, image, texts, name):
+    """Kotak yang jelas beda warna di belakang nama saja. Desain asli biasanya memberi pelat ke teks lain juga."""
+    def has_plate(box):
+        return _visible_gap(gray, image, box) >= SHADE_GAP
+
+    names = [box for text, box in texts if _is_name(text, name)]
+    others = [box for text, box in texts if not _is_name(text, name)]
+    return bool(others) and any(map(has_plate, names)) and not any(map(has_plate, others))
+
+
+def find_patches(image, texts, name=None):
     """texts: daftar (teks, (x0, y0, x1, y1)). Hasil: (area mencurigakan, jumlah teks yang bisa dinilai)."""
     gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
     rows, cols = gray.shape
+    texts = [(text, box) for text, box in texts if box[3] - box[1] >= MIN_TEXT_HEIGHT]
+    name_plate = bool(name) and _only_name_has_plate(gray, image, texts, name)
     regions, tested = [], 0
     for text, box in texts:
-        if box[3] - box[1] < MIN_TEXT_HEIGHT:
-            continue
         score = _patch_score(gray, image, box)
         tested += score is not None
         suspect = score is not None and score >= SUSPECT
-        if suspect or _shade_gap(gray, image, box) >= SHADE_GAP:
+        gap = _visible_gap(gray, image, box) if name_plate and _is_name(text, name) else _shade_gap(gray, image, box, MAX_COLOR_GAP)
+        if suspect or gap >= SHADE_GAP:
             regions.append({
                 "text": text,
                 "score": round(score, 2) if suspect else None,
@@ -182,13 +218,7 @@ def name_can_be_replaced_unseen(data, image, texts, name):
                 return False
         finally:
             document.close()
-    # OCR bisa memecah nama menjadi beberapa potong
-    return any(
-        len(_normalize(text)) >= 4
-        and fuzz.partial_ratio(_normalize(text), _normalize(name)) >= TEXT_PASS
-        and _is_plain(image, box)
-        for text, box in texts
-    )
+    return any(_is_name(text, name) and _is_plain(image, box) for text, box in texts)
 
 
 def _is_opaque_cover(obj):
@@ -245,10 +275,10 @@ def _overlap(box, other):
     return wide * tall / area if wide > 0 and tall > 0 and area > 0 else 0.0
 
 
-def check_tamper(data, image, texts, name=None):
-    """name diisi kalau nama hanya dibaca dari berkas, tanpa daftar hadir sebagai pembanding."""
+def check_tamper(data, image, texts, name=None, listed=False):
+    """listed: nama berasal dari daftar hadir, jadi gambar di latar polos tidak masalah."""
     covered = find_covered_text(data) if data[:1024].lstrip().startswith(b"%PDF") else []
-    patches, tested = find_patches(image, texts)
+    patches, tested = find_patches(image, texts, name)
     top = max((region["score"] for region in patches if region["score"] is not None), default=None)
     if covered:
         status, code = "fail", "tamper_covered_text"
@@ -256,7 +286,7 @@ def check_tamper(data, image, texts, name=None):
         status, code = "fail", "tamper_patch"
     elif patches:
         status, code = "unclear", "tamper_suspect"
-    elif name and name_can_be_replaced_unseen(data, image, texts, name):
+    elif name and not listed and name_can_be_replaced_unseen(data, image, texts, name):
         status, code = "unclear", "tamper_plain_image"
     elif tested:
         status, code = "pass", "tamper_none"
