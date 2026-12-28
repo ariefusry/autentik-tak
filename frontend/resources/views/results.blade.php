@@ -211,9 +211,7 @@
                     <div>
                       <h2 class="text-2xl font-bold text-[#222223] dark:text-[#FEFEFE] mb-2">{{ __('results.overallStatus') }}</h2>
                       <p class="text-3xl font-extrabold {{ $statusColor }}">{{ $statusLabel }}</p>
-                      @if ($conclusion)
-                        <p class="mt-2 max-w-2xl text-base leading-relaxed text-[#222223] dark:text-[#FEFEFE] break-words">{{ $conclusion }}</p>
-                      @elseif ($certificate->unclear_note)
+                      @if (!$conclusion && $certificate->unclear_note)
                         <p class="mt-1 text-lg font-medium text-[#222223] dark:text-[#FEFEFE]">{{ $certificate->unclear_note }}</p>
                       @endif
                     </div>
@@ -239,6 +237,26 @@
                   @endif
                 </div>
                 
+                @php
+                  // The page summary ends with a source line only when a page proved the event
+                  preg_match('/^(.*)\nSumber: (https?:\/\/\S+)$/s', $verifikasi_ai ?? '', $eventSummary);
+                @endphp
+                @if ($conclusion || $eventSummary)
+                <section aria-labelledby="aiSummaryTitle" class="mt-8 p-6 rounded-xl border border-[#B62A2D]/40 bg-gray-50 dark:bg-[#333334] text-[#222223] dark:text-[#FEFEFE]">
+                  <h3 id="aiSummaryTitle" class="flex items-center gap-2 text-lg font-bold">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-[#B62A2D] dark:text-red-400"></i>{{ __('results.aiSummary') }}
+                  </h3>
+                  @if ($conclusion)
+                    <p class="mt-2 leading-relaxed break-words">{{ $conclusion }}</p>
+                  @endif
+                  @if ($eventSummary)
+                    <h4 class="mt-4 font-semibold">{{ __('results.aboutEvent') }}</h4>
+                    <p class="mt-1 leading-relaxed break-words">{!! nl2br(e($eventSummary[1])) !!}</p>
+                    <a href="{{ $eventSummary[2] }}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-block break-all font-medium underline text-[#B62A2D] dark:text-red-300">{{ __('results.source') }}: {{ parse_url($eventSummary[2], PHP_URL_HOST) }}</a>
+                  @endif
+                </section>
+                @endif
+
                 <div class="mt-8 grid grid-cols-2 md:grid-cols-3 gap-4">
                     <div class="p-4 bg-gray-50 dark:bg-[#333334] rounded-xl text-center">
                         <p class="text-2xl font-bold text-green-500">{{ round($avgTextScore, 1) }}%</p>

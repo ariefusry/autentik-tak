@@ -35,6 +35,12 @@ def test_llm_gets_no_page_title_and_no_advice_is_added_to_asli(monkeypatch):
     assert "Budi" not in str(sent)
 
 
+def test_clean_image_is_mentioned(monkeypatch):
+    monkeypatch.setattr(conclusion, "ask", lambda *args: "Semua cocok.")
+    clean = [CHECKS[0], check("tamper", "pass", "tamper_none")]
+    assert conclusion.conclude("asli", clean, None, "Lab") == "Semua cocok. Pada gambar tidak ditemukan tanda timpaan."
+
+
 def test_unknown_organizer_points_to_its_spelling():
     note, tip = conclusion.describe_nearest({**NEAREST, "organizer": False}, "elevalte")
     assert "elevalte" in note and "ejaan" in tip

@@ -345,6 +345,9 @@
     "print.matchField": "Field",
     "print.matchRate": "Kecocokan",
     "print.noData": "Tidak ada data",
+    "results.aiSummary": "Ringkasan AI",
+    "results.aboutEvent": "Tentang acaranya",
+    "results.source": "Sumber",
     "results.aiVerification": "Verifikasi AI",
 
     "pagination.previous": "Sebelumnya",

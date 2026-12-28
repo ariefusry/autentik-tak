@@ -345,6 +345,9 @@
     "print.matchField": "Field",
     "print.matchRate": "Match Rate",
     "print.noData": "No data available",
+    "results.aiSummary": "AI summary",
+    "results.aboutEvent": "About the event",
+    "results.source": "Source",
     "results.aiVerification": "AI Verification",
 
     "pagination.previous": "Previous",

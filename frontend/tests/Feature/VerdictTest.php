@@ -155,7 +155,8 @@ class VerdictTest extends TestCase
         ]);
         $this->assertSame("Webinar data.\nSumber: https://a.id", $analysis->page_summary);
         $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")->assertOk()
-            ->assertSee('Nama <b>cocok</b>.')->assertSee('Webinar data.')->assertDontSee('Simpulan: ');
+            ->assertSee('Nama <b>cocok</b>.')->assertSee('Webinar data.')->assertDontSee('Simpulan: ')
+            ->assertSeeInOrder(['Ringkasan AI', 'Tentang acaranya', 'Webinar data.', 'href="https://a.id"', 'Alasan putusan'], false);
 
         $analysis->verifikasi_ai = 'Teks lama';
         $this->assertNull($analysis->conclusion);

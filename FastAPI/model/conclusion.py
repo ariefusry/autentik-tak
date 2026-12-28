@@ -113,4 +113,6 @@ def conclude(verdict, checks, nearest, organizer):
     """Simpulan semua pemeriksaan. Nama dan NIM mahasiswa tidak ikut dikirim ke LLM."""
     passed, problems, tip = collect(checks, nearest, organizer)
     text = ask(SYSTEM_PROMPT, {"cocok": passed, "masalah": problems}, SCHEMA, to_conclusion) or plain(passed, problems)
+    if any(check["code"] == "tamper_none" for check in checks):
+        text += " Pada gambar tidak ditemukan tanda timpaan."
     return f"{text} Saran: {tip}" if tip and verdict != "asli" else text
