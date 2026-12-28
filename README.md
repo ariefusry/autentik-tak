@@ -1,52 +1,120 @@
-# Monorepo: frontend (Laravel) + backend (API)
+# AUTENTIK
 
-Monorepo ini memakai struktur:
+[![Tests](https://github.com/ariefusry/autentik-tak/actions/workflows/tests.yml/badge.svg)](https://github.com/ariefusry/autentik-tak/actions/workflows/tests.yml)
 
--   `frontend/` — Aplikasi Laravel (Blade, resources, routes, dsb.)
-   Folder ini merupakan source code utama yang dideploy ke Railway
--   `FASTAPI/` — Layanan FastAPI terpisah (dideploy sebagai container di Hugging Face Spaces)
+Situs untuk memeriksa keaslian sertifikat kegiatan mahasiswa. AUTENTIK membaca isi sertifikat, mencari bukti
+bahwa acaranya memang ada, dan memeriksa apakah gambarnya pernah disunting. Proyek ini nonkomersial dan dibuat
+sebagai portofolio penerapan machine learning di sebuah situs web.
 
-## Struktur Direktori
-├── frontend/      # Aplikasi Laravel (frontend web)
-└── FASTAPI/       # Backend API (FastAPI)
+![Beranda AUTENTIK](docs/images/beranda.jpg)
 
+## Yang bisa dilakukan
 
-## Development
+- **Cek eksternal** untuk sertifikat dari luar kampus. Pengguna perlu login.
+- **Cek internal** untuk kegiatan Telkom University, dicocokkan dengan daftar hadir. Tidak perlu login.
+- **Halaman admin** untuk mengelola data kegiatan dan daftar hadir.
+- **Riwayat**, unduh laporan, bahasa Indonesia dan Inggris, serta tema terang dan gelap.
 
-Frontend (Laravel):
+Setiap pemeriksaan berakhir dengan salah satu dari tiga putusan, lengkap dengan alasannya:
 
-1. Dari root repo:
-    ```bash
-    cd frontend
-    composer install
-    php artisan key:generate
-    php artisan migrate
-    php artisan serve
-    ```
-2. Aplikasi berjalan di http://127.0.0.1:8000
-Pada environment Railway, perintah serve tidak digunakan karena aplikasi dijalankan melalui web server (Nginx/Apache) sesuai konfigurasi Railway.
+| Putusan | Kapan diberikan |
+|---|---|
+| Asli | Semua isian cocok, tidak ada tanda suntingan, dan acaranya terbukti ada |
+| Palsu | Ada teks yang ditutup di dalam PDF, tanda suntingan pada nama peserta, atau catatan resmi memuat nama lain |
+| Tidak bisa dipastikan | Selain dua keadaan di atas |
 
-Backend (API):
+![Hasil pemeriksaan sertifikat fiktif yang namanya diganti](docs/images/hasil.jpg)
 
--   Mengambil API dari file Folder FastAPI
--   Backend API diambil dari folder FASTAPI
--   API tidak dideploy ke Railway
--   API dijalankan terpisah sebagai container di Hugging Face Spaces
--   Frontend Laravel akan mengakses API ini melalui HTTP request menggunakan endpoint yang dikonfigurasi di .env
+*Sertifikat fiktif yang namanya sengaja diganti. Pada contoh ini pencarian web dimatikan.*
 
-## Build aset (opsional, jika memakai Vite di Laravel)
+## Cara kerja AI
 
-Jalankan dari folder `frontend/`:
+| Langkah | Alat |
+|---|---|
+| Membaca teks beserta letaknya | RapidOCR (PP-OCRv6) dengan ONNX Runtime |
+| Mencocokkan isian, tahan salah baca satu atau dua huruf | RapidFuzz |
+| Mencari bukti acara di web | Tavily |
+| Membandingkan catatan resmi lewat kode QR | zxing-cpp |
+| Mencari tanda suntingan dari latar di sekitar teks | OpenCV, pypdfium2 |
+| Membandingkan font dengan sertifikat asli dari kegiatan yang sama | Model pengenal font (ONNX) |
+| Merangkum hasil dalam beberapa kalimat | gpt-oss-20b lewat Groq |
+
+Putusan ditentukan oleh aturan tetap. Model bahasa hanya menulis ringkasan, dan nama peserta serta NIM tidak
+dikirim ke sana.
+
+![Teks yang dibaca dan dicocokkan](docs/images/ocr.jpg)
+
+## Hasil uji
+
+Diukur pada 29 Desember 2026. Cara mengulangnya ada di [FastAPI/evaluation](FastAPI/evaluation/README.md).
+
+| Yang diuji | Hasil |
+|---|---|
+| Kata yang terbaca benar di 8 PDF asli | 99,4% |
+| PDF yang sama setelah dikecilkan seperti kiriman chat | 99,8% |
+| Berkas asli yang salah ditandai sebagai suntingan | 0 dari 16 |
+| Nama palsu yang ditandai, ditutup kotak putih | 18 dari 20 |
+| Nama palsu yang ditandai, ditutup salinan latar | 3 dari 20 |
+
+Berkas aslinya milik satu orang dan sertifikat palsunya dibuat khusus untuk uji ini, jadi angka di lapangan bisa
+berbeda. Suntingan yang rapi masih bisa lolos.
+
+## Menjalankan di komputer sendiri
+
+Butuh PHP 8.2, Composer, Node.js, Python 3.11, dan MySQL atau MariaDB. Docker tidak wajib.
+
+**1. Layanan AI**
 
 ```bash
-npm install
-npm run build
+cd FastAPI
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-dev.txt
+cp .env.example .env
+.venv/Scripts/python -m uvicorn main:app --port 8001 --env-file .env
 ```
 
-Hasil build umumnya berada di `frontend/public/build` dan disajikan Laravel via `/build/*`.
+Di Linux dan macOS, `.venv/Scripts/python` menjadi `.venv/bin/python`. Isi `SERVICE_TOKEN` di `.env` dengan teks
+acak. `TAVILY_API_KEY` dan `GROQ_API_KEY` boleh kosong. Tanpa Tavily bukti acara tidak dicari, dan tanpa Groq
+ringkasannya memakai kalimat baku.
 
-## Catatan
+**2. Situs**
 
--   Berkas environment ada di `frontend/.env` (diabaikan Git).
--   `frontend/vendor/`, `frontend/public/build/`, dan `frontend/node_modules/` diabaikan Git.
--   README Laravel lama dipindahkan menjadi `frontend/README-LARAVEL.md`.
+Buat database bernama `autentik`, lalu:
+
+```bash
+cd frontend
+composer install
+npm install
+npm run build
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+```
+
+Di `.env`, isi `FASTAPI_URL=http://127.0.0.1:8001` dan samakan `FASTAPI_TOKEN` dengan `SERVICE_TOKEN`. Kalau
+`R2_BUCKET` kosong, berkas disimpan di komputer sendiri.
+
+Jalankan ketiganya di terminal terpisah, lalu buka http://127.0.0.1:8000.
+
+```bash
+php artisan serve
+php artisan queue:work --timeout=330
+php artisan schedule:work
+```
+
+## Tes
+
+```bash
+cd frontend && php artisan test
+cd FastAPI && .venv/Scripts/python -m pytest
+```
+
+Keduanya juga dijalankan GitHub Actions setiap kali ada push.
+
+## Struktur
+
+```
+frontend/             situs Laravel
+FastAPI/              layanan AI
+FastAPI/evaluation/   pengukuran OCR, font, dan deteksi suntingan
+```
