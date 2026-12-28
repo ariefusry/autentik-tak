@@ -92,6 +92,15 @@ def test_cover_in_a_slightly_different_shade_is_suspect(quality, texture):
 
 
 @pytest.mark.parametrize("quality", [None, 80])
+def test_cover_wider_than_the_new_name_is_suspect(quality):
+    image = certificate(texture=0)
+    x0, y0, x1, y1 = NAME[1]
+    cv2.rectangle(image, (x0 - 12, y0 - 12), (x1 + 250, y1 + 12), (239, 231, 213), -1)
+    write(image, NAME)
+    assert [region["text"] for region in check(saved(image, quality))["regions"]] == ["Rina Wulandari"]
+
+
+@pytest.mark.parametrize("quality", [None, 80])
 def test_gradient_of_the_design_is_not_tampering(quality):
     image = certificate(texture=0).astype(np.float32)
     image += np.linspace(-30, 15, 1200)[None, :, None] + np.linspace(-15, 4, 800)[:, None, None]

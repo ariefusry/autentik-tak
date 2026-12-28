@@ -28,6 +28,8 @@ MAX_COLOR_GAP = float(os.getenv("TAMPER_MAX_COLOR_GAP", "12"))
 MIN_NOISE = float(os.getenv("TAMPER_MIN_NOISE", "0.05"))
 # Selisih warna latar teks dengan semua sisi luarnya, skala 0-255.
 SHADE_GAP = float(os.getenv("TAMPER_SHADE_GAP", "1.5"))
+# Di bawah selisih ini dua latar dianggap satu warna.
+CONTINUES = 0.75
 
 MIN_TEXT_HEIGHT = 12
 MIN_PIXELS = 80
@@ -101,6 +103,12 @@ def _shade_gap(gray, image, box):
     if inner is None or len(outer) < 3:
         return 0.0
     gaps = inner - np.array(outer)
+    # Teks pengganti sering lebih pendek dari kotak penutupnya. Satu ujung yang warnanya
+    # sama dengan latar teks berarti kotaknya masih berlanjut ke sana.
+    if len(outer) == 4:
+        ends = np.abs(gaps[2:]).max(axis=1)
+        if ends.min() < CONTINUES < ends.max():
+            gaps = np.delete(gaps, 2 + ends.argmin(), axis=0)
     if np.abs(gaps).max() > MAX_COLOR_GAP:
         return 0.0
     same_direction = (gaps > 0).all(axis=0) | (gaps < 0).all(axis=0)
