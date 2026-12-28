@@ -253,15 +253,33 @@ class Certificate extends Model
         };
     }
 
+    private function latestChecks()
+    {
+        return collect($this->analysisResults()->latest('id')->first()?->checks);
+    }
+
+    /**
+     * How many checks passed, as [passed, total, percent]. Checks that could not be done do not count.
+     * Not a chance of being authentic: one failed check can be enough for "palsu".
+     */
+    public function getChecksPassedAttribute(): ?array
+    {
+        $counted = $this->latestChecks()->whereNotIn('status', ['skipped', 'info']);
+        if ($counted->isEmpty()) {
+            return null;
+        }
+        $passed = $counted->where('status', 'pass')->count();
+
+        return [$passed, $counted->count(), (int) round(100 * $passed / $counted->count())];
+    }
+
     /**
      * Why a certificate is "tidak bisa dipastikan": something looks wrong, or only proof is missing.
      * Null for every other status and for older rows without checks.
      */
     public function getUnclearNoteAttribute(): ?string
     {
-        $checks = $this->overall_status === 'suspicious'
-            ? collect($this->analysisResults()->latest('id')->first()?->checks)
-            : collect();
+        $checks = $this->overall_status === 'suspicious' ? $this->latestChecks() : collect();
         if ($checks->isEmpty()) {
             return null;
         }

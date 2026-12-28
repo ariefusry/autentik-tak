@@ -124,6 +124,21 @@ class VerdictTest extends TestCase
             ->assertOk()->assertSee('Dalam Proses Verifikasi')->assertDontSee('Palsu');
     }
 
+    public function test_percentage_counts_every_check_and_not_only_text(): void
+    {
+        $certificate = $this->certificate(['final_score' => 100, 'verdict' => 'tidak_pasti']);
+        $this->assertNull($certificate->checks_passed);
+        $status = ['name' => 'pass', 'event_name' => 'pass', 'date' => 'pass', 'event_evidence' => 'unclear', 'tamper' => 'skipped', 'number' => 'info'];
+        $certificate->analysisResults()->create([
+            'checks' => array_map(fn ($key) => ['key' => $key, 'status' => $status[$key], 'code' => 'text_match'], array_keys($status)),
+            'match_scores' => ['name' => 100], 'analysis_version' => 'v2.0',
+        ]);
+
+        $this->assertSame([3, 4, 75], $certificate->checks_passed);
+        $this->actingAs($this->user)->get("/certificate/result/{$certificate->id}")->assertOk()->assertSee('75%')->assertSee('3 dari 4 pemeriksaan');
+        $this->get('/history')->assertOk()->assertSee('Pemeriksaan yang lolos: 75%');
+    }
+
     public static function unclearChecks(): array
     {
         $clean = 'Tidak ada kejanggalan yang ditemukan';

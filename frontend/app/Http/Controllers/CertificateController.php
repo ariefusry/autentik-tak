@@ -173,7 +173,6 @@ class CertificateController extends Controller
             'certificate' => $certificate,
             'match_scores' => $analysis->match_scores ?? [],
             'checks' => $analysis->checks ?? [],
-            'final_score' => $certificate->final_score,
             'verifikasi_ai' => $this->translateAiResponse($analysis->verifikasi_ai ?? null),
             'ocr_text' => $ocr->ocr_text ?? '',
             'google_results' => $analysis->google_results ?? [],
