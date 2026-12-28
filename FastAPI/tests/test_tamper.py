@@ -100,6 +100,22 @@ def test_visible_cover_shorter_than_the_new_name_is_suspect(quality):
     assert marked(saved(image, quality)) == ["Rina Wulandari"]
 
 
+def code_with_name(image, name=NAME[0]):
+    result = check_tamper(b"", image, [NAME, EVENT], name)
+    return result["status"], result["code"]
+
+
+@pytest.mark.parametrize("quality", [None, 80])
+@pytest.mark.parametrize("color", [WHITE, (239, 231, 213)])
+def test_covered_name_is_forged(color, quality):
+    assert code_with_name(saved(cover(certificate(), NAME, color), quality)) == ("fail", "tamper_name")
+    assert code_with_name(saved(certificate(), quality)) == ("pass", "tamper_none")
+
+
+def test_sign_on_another_text_is_not_enough_to_call_it_forged():
+    assert code_with_name(cover(certificate(), EVENT)) == ("unclear", "tamper_suspect")
+
+
 def test_plates_behind_other_texts_too_are_the_design():
     assert marked(cover(cover(certificate(), NAME, WHITE), EVENT, WHITE)) == []
 

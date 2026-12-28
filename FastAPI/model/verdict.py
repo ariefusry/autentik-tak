@@ -256,10 +256,11 @@ def check_nim(texts, nim):
 def decide(checks, required=REQUIRED_EXTERNAL):
     """Data yang tidak cocok bisa sekadar salah ketik, jadi bukan bukti pemalsuan.
 
-    "palsu" hanya keluar dari bukti pada berkasnya sendiri (cek timpaan).
+    "palsu" hanya keluar dari timpaan pada berkasnya, atau dari nama di sertifikat yang bukan pemilik di catatan resmi.
     """
     status = {c["key"]: c["status"] for c in checks}
-    if status.get("tamper") == "fail":
+    code = {c["key"]: c.get("code") for c in checks}
+    if status.get("tamper") == "fail" or code.get("official") == "official_other_owner":
         return PALSU
     if status.get("tamper") == "unclear" or any(status.get(key) in ("fail", "unclear") for key in ("nim", "official")):
         return TIDAK_PASTI
