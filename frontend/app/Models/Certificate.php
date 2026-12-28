@@ -36,6 +36,22 @@ class Certificate extends Model
         'final_score',
     ];
 
+    /**
+     * How much each check says about authenticity. Chosen by judgement, not measured.
+     * The six checks of an external certificate without an official QR code add up to 100.
+     */
+    public const CHECK_WEIGHTS = [
+        'event_evidence' => 25,
+        'official' => 25,
+        'attendance' => 25,
+        'name' => 20,
+        'tamper' => 20,
+        'event_name' => 15,
+        'nim' => 15,
+        'organizer' => 10,
+        'date' => 10,
+    ];
+
     protected $casts = [
         'is_verified' => 'boolean',
         'internal_verified' => 'boolean',
@@ -259,18 +275,38 @@ class Certificate extends Model
     }
 
     /**
-     * How many checks passed, as [passed, total, percent]. Checks that could not be done do not count.
-     * Not a chance of being authentic: one failed check can be enough for "palsu".
+     * Points of one check as [points, weight], or null when it could not be done.
      */
-    public function getChecksPassedAttribute(): ?array
+    public static function checkPoints(array $check): ?array
     {
-        $counted = $this->latestChecks()->whereNotIn('status', ['skipped', 'info']);
-        if ($counted->isEmpty()) {
+        $weight = self::CHECK_WEIGHTS[$check['key']] ?? null;
+        if (!$weight || in_array($check['status'], ['skipped', 'info'], true)) {
             return null;
         }
-        $passed = $counted->where('status', 'pass')->count();
+        $share = match (true) {
+            $check['status'] === 'pass' => 1,
+            // Text that is almost right earns its similarity
+            $check['code'] === 'text_partial' => ($check['score'] ?? 0) / 100,
+            default => 0,
+        };
 
-        return [$passed, $counted->count(), (int) round(100 * $passed / $counted->count())];
+        return [(int) round($weight * $share), $weight];
+    }
+
+    /**
+     * Total of all checks as [points, possible points, percent]. Checks that could not be done do not count.
+     * Not a chance of being authentic: one failed check can be enough for "palsu".
+     */
+    public function getCheckScoreAttribute(): ?array
+    {
+        $points = $this->latestChecks()->map(fn ($check) => self::checkPoints($check))->filter();
+        if ($points->isEmpty()) {
+            return null;
+        }
+        $earned = $points->sum(fn ($pair) => $pair[0]);
+        $possible = $points->sum(fn ($pair) => $pair[1]);
+
+        return [$earned, $possible, (int) round(100 * $earned / $possible)];
     }
 
     /**

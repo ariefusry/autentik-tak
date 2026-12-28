@@ -13,7 +13,7 @@
     'failed' => ['text-gray-500', 'bg-gray-500', 'alert-circle'],
     default => ['text-yellow-500', 'bg-yellow-500', 'alert-triangle'],
   };
-  [$passedCount, $checkCount, $passedPercent] = $certificate->checks_passed ?? [0, 0, 0];
+  [$points, $possiblePoints, $scorePercent] = $certificate->check_score ?? [0, 0, 0];
    
   // Count metrics (only for external)
   $textMatchCount = count($match_scores ?? []);
@@ -33,7 +33,7 @@
 
   // Circle Animation Calculation for Blade
   $circumference = 352;
-  $dashOffset = $circumference - (($passedPercent / 100) * $circumference);
+  $dashOffset = $circumference - (($scorePercent / 100) * $circumference);
 @endphp
 
 @extends('layouts.app')
@@ -216,9 +216,9 @@
                       @endif
                     </div>
                   </div>
-                  @if ($checkCount)
+                  @if ($possiblePoints)
                   <div class="text-center">
-                    <p class="text-sm text-gray-600 dark:text-gray-300 mb-2">{{ __('results.checksPassed') }}</p>
+                    <p class="text-sm text-gray-600 dark:text-gray-300 mb-2">{{ __('results.checkScore') }}</p>
                     <div class="relative w-32 h-32 mx-auto">
                       <svg class="transform -rotate-90 w-32 h-32 drop-shadow-lg">
                         <circle cx="64" cy="64" r="56" stroke="currentColor" stroke-width="12" fill="none" class="text-gray-200 dark:text-[#3D3D3E]"></circle>
@@ -229,10 +229,10 @@
                                 class="transition-all duration-1000 {{ $statusColor }}"></circle>
                       </svg>
                       <div class="absolute inset-0 flex items-center justify-center">
-                        <span class="text-3xl font-bold {{ $statusColor }}">{{ $passedPercent }}%</span>
+                        <span class="text-3xl font-bold {{ $statusColor }}">{{ $scorePercent }}%</span>
                       </div>
                     </div>
-                    <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ __('results.checksPassedCount', ['passed' => $passedCount, 'total' => $checkCount]) }}</p>
+                    <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ __('results.checkPoints', ['points' => $points, 'total' => $possiblePoints]) }}</p>
                   </div>
                   @endif
                 </div>
@@ -731,8 +731,8 @@
       </div>
       <div class="print-section-content">
         <p><strong>Status:</strong> <span class="{{ $status == 'verified' ? 'print-status-verified' : ($status == 'suspicious' ? 'print-status-warning' : 'print-status-error') }}">{{ $statusLabel }}</span></p>
-        @if ($checkCount)
-        <p><strong>{{ __('results.checksPassed') }}:</strong> <span class="print-score">{{ $passedPercent }}% ({{ __('results.checksPassedCount', ['passed' => $passedCount, 'total' => $checkCount]) }})</span></p>
+        @if ($possiblePoints)
+        <p><strong>{{ __('results.checkScore') }}:</strong> <span class="print-score">{{ $scorePercent }}% ({{ __('results.checkPoints', ['points' => $points, 'total' => $possiblePoints]) }})</span></p>
         @endif
         @foreach($checks ?? [] as $check)
         <p>{{ __('results.check_' . $check['key']) }}: {{ __('results.checkStatus_' . $check['status']) }}. {{ __('results.reason_' . $check['code']) }}</p>

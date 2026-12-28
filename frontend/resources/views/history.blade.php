@@ -139,19 +139,19 @@
                             <span class="px-3 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-full text-sm">
                               {{ __('results.pendingDesc') }}
                             </span>
-                          @elseif($passed = $history->checks_passed)
+                          @elseif($score = $history->check_score)
                             {{-- Confidence badge color matches status --}}
                             @if($history->overall_status === 'verified')
                               <span class="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400 rounded-full text-sm font-semibold">
-                                {{ __('results.checksPassed') }}: {{ $passed[2] }}%
+                                {{ __('results.checkScore') }}: {{ $score[2] }}%
                               </span>
                             @elseif($history->overall_status === 'suspicious')
                               <span class="px-3 py-1 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-400 rounded-full text-sm font-semibold">
-                                {{ __('results.checksPassed') }}: {{ $passed[2] }}%
+                                {{ __('results.checkScore') }}: {{ $score[2] }}%
                               </span>
                             @else
                               <span class="px-3 py-1 bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-400 rounded-full text-sm font-semibold">
-                                {{ __('results.checksPassed') }}: {{ $passed[2] }}%
+                                {{ __('results.checkScore') }}: {{ $score[2] }}%
                               </span>
                             @endif
                           @endif
