@@ -10,7 +10,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # === PATH LOKAL / HF ===
 CONFIG_PATH  = os.path.join(BASE_DIR, "Checkpoint", "model_config.yaml")
 MODEL_PATH   = os.path.join(BASE_DIR, "Checkpoint", "model.onnx")
-MAPPING_PATH = os.path.join(BASE_DIR, "font-classify-main", "google_fonts_mapping.tsv")
+MAPPING_PATH = os.path.join(BASE_DIR, "Checkpoint", "google_fonts_mapping.tsv")
 # === Load config ===
 with open(CONFIG_PATH, "r") as f:
     config = yaml.safe_load(f)

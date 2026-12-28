@@ -1,4 +1,3 @@
-import "./bootstrap";
 import "./pickers";
 
 ("use strict");

@@ -5,7 +5,6 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\App;
 use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\InternalCheckController;
-use App\Http\Controllers\ResultController;
 use App\Http\Controllers\AuthController;
 
 // Locale switch
@@ -49,8 +48,6 @@ Route::post('/cek-internal', [InternalCheckController::class, 'store'])->middlew
 Route::get('/cek-internal/hasil/{token}', [InternalCheckController::class, 'show'])->name('internal.show');
 
 // Results page
-
-// Route::post('/certificate/store', [CertificateController::class, 'store'])->name('certificate.store');
 Route::get('certificate/result/{id}', [CertificateController::class, 'showResult'])
     ->middleware('auth')
     ->name('result.show');
@@ -86,9 +83,6 @@ Route::post('/login', [AuthController::class, 'login'])
 Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
-
-// Include backend routes
-require __DIR__ . '/backend.php';
 
 // Include admin routes
 require __DIR__ . '/admin.php';

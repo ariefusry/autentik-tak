@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from model.font_signature import add_font_signatures, signature
 
-FONTS = Path(__file__).parent.parent / "model" / "font-classify-main" / "sample_data" / "fonts"
+FONTS = Path(__file__).parent / "fonts"
 
 
 def text_image(text, font):

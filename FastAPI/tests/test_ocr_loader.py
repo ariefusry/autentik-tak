@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from model.ocr_loader import fix_zeros, read_texts
 
-FONT = Path(__file__).parent.parent / "model" / "font-classify-main" / "sample_data" / "fonts" / "PermanentMarker-Regular.ttf"
+FONT = Path(__file__).parent / "fonts" / "PermanentMarker-Regular.ttf"
 
 
 @pytest.mark.parametrize("read, fixed", [
