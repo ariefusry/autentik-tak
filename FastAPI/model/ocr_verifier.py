@@ -14,6 +14,7 @@ from model.font_loader import predict_font
 from model.image_loader import load_image
 from model.llm_helper import summarize_page
 from model.official_page import check_official
+from model.text_evidence import add_boxes, add_evidence, page_image
 from model.tamper import check_tamper, draw_preview
 from model.verdict import check_nim, evaluate, evaluate_internal, nearest_page, page_text, printed_name
 from model.web_search import search_evidence
@@ -196,6 +197,8 @@ def read_certificate(file_data, penyelenggara, targets, listed=False):
 
         trocr_count += 1
 
+    add_boxes(final_texts, font_results, img)
+
     # Gabungkan hasil TroCR yang valid
     final_output = " ".join([
         item["trocr"]
@@ -213,7 +216,7 @@ def read_certificate(file_data, penyelenggara, targets, listed=False):
         if item["ocr_confidence"] >= 0.3
     ], targets["nama"], listed or bool(official and official["status"] == "pass"))
 
-    return final_output, final_texts, font_results, official, tamper, draw_preview(img, tamper["regions"])
+    return final_output, final_texts, font_results, official, tamper, draw_preview(img, tamper["regions"]), page_image(img)
 
 
 def process_certificate(
@@ -227,7 +230,7 @@ def process_certificate(
     file_data
 ):
     event_dt = parse_date(tanggal_selesai) or parse_date(tanggal_mulai)
-    final_output, final_texts, font_results, official, tamper, tamper_preview = read_certificate(file_data, penyelenggara, {
+    final_output, final_texts, font_results, official, tamper, tamper_preview, page = read_certificate(file_data, penyelenggara, {
         "nama": nama,
         "nama_kegiatan": nama_kegiatan,
         "penyelenggara": penyelenggara,
@@ -268,6 +271,7 @@ def process_certificate(
     conclusion = conclude(result["verdict"], result["checks"], nearest, penyelenggara)
     verifikasi_text = f"{PREFIX}{conclusion}\n\n{verifikasi_text}"
 
+    add_evidence(result["checks"], final_texts, nama, event_names, organizers, event_date)
     info = check_file_info(file_data, event_date)
     if info:
         result["checks"].append(info)
@@ -284,6 +288,7 @@ def process_certificate(
         "verdict": result["verdict"],
         "checks": result["checks"],
         "tamper_preview": tamper_preview,
+        "page_image": page,
         "supporting_results": result["supporting_results"],
         "match_scores": match_scores,
         "verifikasi_ai": verifikasi_text,
@@ -307,7 +312,7 @@ def process_internal_certificate(
 ):
     """Sertifikat internal: dicocokkan dengan data kegiatan Telkom, tanpa pencarian web."""
     start, end = parse_date(tanggal_mulai), parse_date(tanggal_selesai)
-    final_output, final_texts, font_results, official, tamper, tamper_preview = read_certificate(file_data, penyelenggara, {
+    final_output, final_texts, font_results, official, tamper, tamper_preview, _ = read_certificate(file_data, penyelenggara, {
         "nama": nama,
         "nama_kegiatan": nama_kegiatan,
         "penyelenggara": penyelenggara,

@@ -319,12 +319,21 @@
                     </div>
                 </div>
 
+                {{-- Checks from before this feature have no positions --}}
+                @php $hasBoxes = isset($ocr_details[0]['box']); @endphp
                 <div class="space-y-3">
                     @foreach ($match_scores as $field => $score)
                         @php
                             $colorClass = $score >= 90 ? 'text-green-500' : ($score >= 75 ? 'text-yellow-500' : 'text-red-500');
                             $bgClass = $score >= 90 ? 'bg-green-500' : ($score >= 75 ? 'bg-yellow-500' : 'bg-red-500');
                             $fieldKey = strtolower($field);
+                            [$checkKey, $typed] = [
+                                'name' => ['name', $certificate->nama],
+                                'organizer' => ['organizer', $certificate->penyelenggara],
+                                'event_name' => ['event_name', $certificate->nama_kegiatan],
+                                'end_date' => ['date', optional($certificate->tanggal_kegiatan ?? $certificate->tanggal_selesai ?? $certificate->tanggal_mulai, fn ($day) => \Carbon\Carbon::parse($day)->locale(app()->getLocale())->isoFormat('D MMMM YYYY'))],
+                            ][$field] ?? [null, null];
+                            $found = collect($checks)->firstWhere('key', $checkKey)['found'] ?? null;
                         @endphp
                         <div class="flex flex-col p-4 bg-gray-50 dark:bg-[#333334] rounded-lg">
                             <div class="flex justify-between items-center mb-2">
@@ -334,6 +343,19 @@
                             <div class="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-2">
                                 <div class="h-2 rounded-full {{ $bgClass }} transition-all duration-1000" style="width: {{ $score }}%"></div>
                             </div>
+                            @if ($typed)
+                                <p class="mt-3 text-sm text-gray-700 dark:text-gray-300 break-words"><span class="font-semibold">{{ __('results.typedValue') }}:</span> {{ $typed }}</p>
+                            @endif
+                            @if ($found)
+                                <p class="mt-3 mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{{ __('results.onCertificate') }}:</p>
+                                <div class="space-y-2">
+                                    @foreach ($found as $piece)
+                                        @include('partials.certificate-crop', ['box' => $piece['box'], 'text' => $piece['text']])
+                                    @endforeach
+                                </div>
+                            @elseif ($hasBoxes)
+                                <p class="mt-3 text-sm text-gray-700 dark:text-gray-300">{{ __('results.notOnCertificate') }}</p>
+                            @endif
                         </div>
                     @endforeach
                 </div>
@@ -373,7 +395,7 @@
                             !is_array($font) ||
                             $fontClass === '' ||
                             $fontStatus === 'unknown' ||
-                            $ocrAccuracy < 0.3
+                            (isset($item['accuracy']) && $ocrAccuracy < 0.3)
                         )
                             @continue
                     @endif
@@ -399,6 +421,13 @@
                                     </span>
                                 @endif
                             </div>
+
+                            @if (isset($item['box']))
+                                <div class="mb-4">
+                                    <p class="text-xs text-gray-600 dark:text-gray-300 mb-1.5 ml-1">{{ __('results.onCertificate') }}</p>
+                                    @include('partials.certificate-crop', ['box' => $item['box'], 'text' => $item['easyocr']])
+                                </div>
+                            @endif
 
                             {{-- TrOCR Result Box --}}
                             @if(!empty($item['trocr']))

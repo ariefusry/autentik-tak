@@ -348,6 +348,10 @@
     "results.aiSummary": "AI summary",
     "results.aboutEvent": "About the event",
     "results.source": "Source",
+    "results.typedValue": "You entered",
+    "results.onCertificate": "On the certificate",
+    "results.notOnCertificate": "No similar text on the certificate.",
+    "results.cropAlt": "Piece of the certificate: :text",
     "results.aiVerification": "AI Verification",
 
     "pagination.previous": "Previous",

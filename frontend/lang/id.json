@@ -348,6 +348,10 @@
     "results.aiSummary": "Ringkasan AI",
     "results.aboutEvent": "Tentang acaranya",
     "results.source": "Sumber",
+    "results.typedValue": "Isian Anda",
+    "results.onCertificate": "Di sertifikat",
+    "results.notOnCertificate": "Tidak ada teks yang mirip di sertifikat.",
+    "results.cropAlt": "Potongan sertifikat: :text",
     "results.aiVerification": "Verifikasi AI",
 
     "pagination.previous": "Sebelumnya",

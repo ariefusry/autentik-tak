@@ -1869,3 +1869,24 @@ body:not(.splash-active) .hero-btn {
 .dark .picker-panel button:focus-visible {
     outline-color: #fca5a5;
 }
+
+/* A piece of the certificate image (partials/certificate-crop). The page image is larger than its frame. */
+.certificate-crop {
+    position: relative;
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    border: 1px solid rgba(34, 34, 35, 0.25);
+    border-radius: 0.5rem;
+    background: #fefefe;
+}
+
+.dark .certificate-crop {
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.certificate-crop img {
+    position: absolute;
+    top: 0;
+    max-width: none;
+}
