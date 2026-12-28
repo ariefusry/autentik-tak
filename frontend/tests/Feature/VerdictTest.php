@@ -124,6 +124,12 @@ class VerdictTest extends TestCase
             ->assertOk()->assertSee('Dalam Proses Verifikasi')->assertDontSee('Palsu');
     }
 
+    public function test_external_form_offers_a_single_date(): void
+    {
+        $this->actingAs($this->user)->get('/form')->assertOk()->assertSee('id="singleDate"', false)->assertSee('Hanya satu tanggal')
+            ->assertSee('maksimal 5 MB')->assertDontSee('readonly', false);
+    }
+
     public function test_external_check_opens_the_progress_page_until_it_is_done(): void
     {
         Queue::fake();
@@ -136,6 +142,7 @@ class VerdictTest extends TestCase
         $page = "/certificate/result/{$certificate->id}";
 
         $upload->assertRedirect($page);
+        $this->assertSame(['2024-11-22', null, null], [substr($certificate->tanggal_kegiatan, 0, 10), $certificate->tanggal_mulai, $certificate->tanggal_selesai]);
         $this->get($page)->assertOk()->assertSee('id="progress"', false)->assertSee('Sudah berjalan');
 
         $certificate->update(['final_score' => 60, 'verdict' => 'tidak_pasti']);
