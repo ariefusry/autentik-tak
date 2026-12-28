@@ -11,6 +11,7 @@ from model.ocr_loader import processor, model, reader, device
 from model.font_loader import predict_font
 from model.image_loader import load_image
 from model.llm_helper import summarize_page
+from model.official_page import check_official
 from model.tamper import check_tamper, draw_preview
 from model.verdict import check_nim, evaluate, evaluate_internal, page_text
 from model.web_search import search_event
@@ -44,7 +45,7 @@ def date_variations(dt):
 
 
 def read_certificate(file_data, penyelenggara, targets, listed=False):
-    """OCR, font, dan cek timpaan. targets menentukan teks mana yang font-nya diperiksa."""
+    """OCR, font, halaman resmi dari QR, dan cek timpaan. targets menentukan teks mana yang font-nya diperiksa."""
     # RGB untuk semua jenis file
     img = load_image(file_data)
 
@@ -195,14 +196,17 @@ def read_certificate(file_data, penyelenggara, targets, listed=False):
         if item["confidence"] > 0.01
     ])
 
+    # Bacaan EasyOCR, karena TrOCR kadang mengubah angka yang sudah benar
+    official = check_official(img, " ".join(item["easyocr"] for item in final_texts), targets["nama"])
+
     # Teks yang nyaris tidak terbaca biasanya hiasan, bukan tulisan
     tamper = check_tamper(file_data, img, [
         (item["text"], tuple(item["bbox"][key] for key in ("x_min", "y_min", "x_max", "y_max")))
         for item in font_results
         if item["ocr_confidence"] >= 0.3
-    ], targets["nama"], listed)
+    ], targets["nama"], listed or bool(official and official["status"] == "pass"))
 
-    return final_output, final_texts, font_results, tamper, draw_preview(img, tamper["regions"])
+    return final_output, final_texts, font_results, official, tamper, draw_preview(img, tamper["regions"])
 
 
 def process_certificate(
@@ -216,7 +220,7 @@ def process_certificate(
     file_data
 ):
     event_dt = parse_date(tanggal_selesai) or parse_date(tanggal_mulai)
-    final_output, final_texts, font_results, tamper, tamper_preview = read_certificate(file_data, penyelenggara, {
+    final_output, final_texts, font_results, official, tamper, tamper_preview = read_certificate(file_data, penyelenggara, {
         "nama": nama,
         "nama_kegiatan": nama_kegiatan,
         "penyelenggara": penyelenggara,
@@ -236,6 +240,7 @@ def process_certificate(
         event_dt.date() if event_dt else None,
         google_results,
         tamper,
+        official,
     )
 
     # === 7. Ringkasan LLM dari halaman bukti, tidak mengubah putusan ===
@@ -284,7 +289,7 @@ def process_internal_certificate(
 ):
     """Sertifikat internal: dicocokkan dengan data kegiatan Telkom, tanpa pencarian web."""
     start, end = parse_date(tanggal_mulai), parse_date(tanggal_selesai)
-    final_output, final_texts, font_results, tamper, tamper_preview = read_certificate(file_data, penyelenggara, {
+    final_output, final_texts, font_results, official, tamper, tamper_preview = read_certificate(file_data, penyelenggara, {
         "nama": nama,
         "nama_kegiatan": nama_kegiatan,
         "penyelenggara": penyelenggara,
@@ -299,6 +304,7 @@ def process_internal_certificate(
         tamper,
         # Kedua hasil OCR dipakai, karena TrOCR kadang mengubah angka yang sudah benar
         check_nim([final_output] + [item["easyocr"] for item in final_texts], nim) if nim else None,
+        official,
     )
     return {
         "verdict": result["verdict"],

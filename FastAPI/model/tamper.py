@@ -275,8 +275,8 @@ def _overlap(box, other):
     return wide * tall / area if wide > 0 and tall > 0 and area > 0 else 0.0
 
 
-def check_tamper(data, image, texts, name=None, listed=False):
-    """listed: nama berasal dari daftar hadir, jadi gambar di latar polos tidak masalah."""
+def check_tamper(data, image, texts, name=None, name_known=False):
+    """name_known: nama sudah cocok dengan daftar hadir atau catatan resmi, jadi gambar di latar polos tidak masalah."""
     covered = find_covered_text(data) if data[:1024].lstrip().startswith(b"%PDF") else []
     patches, tested = find_patches(image, texts, name)
     top = max((region["score"] for region in patches if region["score"] is not None), default=None)
@@ -286,7 +286,7 @@ def check_tamper(data, image, texts, name=None, listed=False):
         status, code = "fail", "tamper_patch"
     elif patches:
         status, code = "unclear", "tamper_suspect"
-    elif name and not listed and name_can_be_replaced_unseen(data, image, texts, name):
+    elif name and not name_known and name_can_be_replaced_unseen(data, image, texts, name):
         status, code = "unclear", "tamper_plain_image"
     elif tested:
         status, code = "pass", "tamper_none"
