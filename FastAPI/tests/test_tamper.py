@@ -83,6 +83,30 @@ def test_plain_background_is_reported_as_not_testable():
     assert check(cover(certificate(texture=0), NAME))["code"] == "tamper_not_testable"
 
 
+@pytest.mark.parametrize("quality", [None, 95, 80])
+@pytest.mark.parametrize("texture", [0, 6.0])
+def test_cover_in_a_slightly_different_shade_is_suspect(quality, texture):
+    result = check(saved(cover(certificate(texture), NAME, color=(239, 231, 213)), quality))
+    assert (result["status"], result["code"]) == ("unclear", "tamper_suspect")
+    assert [region["text"] for region in result["regions"]] == ["Rina Wulandari"]
+
+
+@pytest.mark.parametrize("quality", [None, 80])
+def test_cover_wider_than_the_new_name_is_suspect(quality):
+    image = certificate(texture=0)
+    x0, y0, x1, y1 = NAME[1]
+    cv2.rectangle(image, (x0 - 12, y0 - 12), (x1 + 250, y1 + 12), (239, 231, 213), -1)
+    write(image, NAME)
+    assert [region["text"] for region in check(saved(image, quality))["regions"]] == ["Rina Wulandari"]
+
+
+@pytest.mark.parametrize("quality", [None, 80])
+def test_gradient_of_the_design_is_not_tampering(quality):
+    image = certificate(texture=0).astype(np.float32)
+    image += np.linspace(-30, 15, 1200)[None, :, None] + np.linspace(-15, 4, 800)[:, None, None]
+    assert check(saved(np.clip(image, 0, 255).astype(np.uint8), quality))["regions"] == []
+
+
 def test_preview_marks_the_area_only_when_there_is_one():
     image = cover(certificate(), NAME)
     assert draw_preview(image, []) is None
@@ -125,6 +149,31 @@ def test_pdf_with_covered_text_fails():
     assert (result["status"], result["code"]) == ("fail", "tamper_covered_text")
     assert [region["text"] for region in result["regions"]] == ["Rina Wulandari"]
     assert all(0 <= value <= 1 for value in result["regions"][0]["box"])
+
+
+def code_for(image, data=b"", name="Rina Wulandari"):
+    return check_tamper(data, image, [NAME, EVENT], name)["code"]
+
+
+@pytest.mark.parametrize("quality", [None, 95, 80])
+def test_name_in_a_plain_picture_cannot_be_trusted(quality):
+    assert code_for(saved(certificate(texture=0), quality)) == "tamper_plain_image"
+    assert code_for(saved(certificate(), quality)) == "tamper_none"
+
+
+def test_plain_picture_is_fine_when_the_name_comes_from_the_attendance_list():
+    assert code_for(certificate(texture=0), name=None) == "tamper_not_testable"
+
+
+def test_plain_pdf_is_fine_when_the_name_is_real_text():
+    image = certificate(texture=0)
+    assert code_for(image, text_pdf(), "Budi Santoso") == "tamper_not_testable"
+    assert code_for(image, text_pdf(), "Rina Wulandari") == "tamper_plain_image"
+
+
+def test_plain_picture_rule_can_be_turned_off(monkeypatch):
+    monkeypatch.setattr(tamper, "PLAIN_SHARE", 2.0)
+    assert code_for(certificate(texture=0)) == "tamper_not_testable"
 
 
 def test_text_on_top_of_a_plate_is_a_normal_pdf():

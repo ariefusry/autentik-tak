@@ -43,7 +43,7 @@ def date_variations(dt):
     ]
 
 
-def read_certificate(file_data, penyelenggara, targets):
+def read_certificate(file_data, penyelenggara, targets, unlisted_name=None):
     """OCR, font, dan cek timpaan. targets menentukan teks mana yang font-nya diperiksa."""
     # RGB untuk semua jenis file
     img = load_image(file_data)
@@ -200,7 +200,7 @@ def read_certificate(file_data, penyelenggara, targets):
         (item["text"], tuple(item["bbox"][key] for key in ("x_min", "y_min", "x_max", "y_max")))
         for item in font_results
         if item["ocr_confidence"] >= 0.3
-    ])
+    ], unlisted_name)
 
     return final_output, final_texts, font_results, tamper, draw_preview(img, tamper["regions"])
 
@@ -221,7 +221,7 @@ def process_certificate(
         "nama_kegiatan": nama_kegiatan,
         "penyelenggara": penyelenggara,
         "tanggal_selesai": date_variations(event_dt),
-    })
+    }, nama)
 
     # === 5. Pencarian bukti acara ===
     google_results = search_event(nama_kegiatan, penyelenggara, event_dt.year if event_dt else None)
