@@ -31,3 +31,4 @@ backend/public/build/
 Homestead.json
 Homestead.yaml
 Thumbs.db
+.wrangler/

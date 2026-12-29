@@ -51,6 +51,12 @@ jobs:
           curl -fsS -o /dev/null -w "%{http_code} $css\n" "http://localhost:8080$css"
           test -z "$(docker compose port fastapi 7860 2>/dev/null | grep -v ':0$')"
           docker compose exec -T laravel sh -c '! test -e .env'
+      - name: Links and limits use the public host and the visitor's address
+        run: |
+          docker compose exec -T laravel sh -c 'echo "<?php echo \$_SERVER[\"HTTP_X_FORWARDED_FOR\"], \" \", \$_SERVER[\"HTTP_HOST\"];" > public/probe.php'
+          test "$(curl -s -H 'X-Visitor-IP: 203.0.113.7' -H 'X-Public-Host: autentik.example' -H 'X-Forwarded-For: 10.9.9.9' http://localhost:8080/probe.php)" = "203.0.113.7 autentik.example"
+          docker compose exec -T laravel rm public/probe.php
+          curl -sI -H 'X-Public-Host: autentik.example' http://localhost:8080/form | grep -i '^location: https://autentik.example/login'
       - name: Check a certificate from upload to verdict
         run: |
           form=$(curl -fsS -c jar http://localhost:8080/cek-internal)
