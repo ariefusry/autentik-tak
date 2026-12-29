@@ -46,4 +46,10 @@ return [
         'match' => (float) env('FONT_MATCH', 0.7),
     ],
 
+    // Every external check spends search and AI quota. 0 means no limit.
+    'external_checks' => [
+        'per_hour' => (int) env('EXTERNAL_CHECKS_PER_HOUR', 0),
+        'site_per_day' => (int) env('EXTERNAL_CHECKS_SITE_PER_DAY', 0),
+    ],
+
 ];

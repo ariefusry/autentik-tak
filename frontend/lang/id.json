@@ -111,6 +111,8 @@
     "about.proCard3Desc": "Periksa sertifikat Anda sendiri sebelum diajukan.",
 
     "form.title": "Form Masukan",
+    "form.limitUser": "Maksimal :max cek eksternal per jam untuk setiap akun. Coba lagi dalam :minutes menit.",
+    "form.limitSite": "Kuota cek eksternal situs ini sudah habis untuk hari ini. Coba lagi dalam :hours jam. Cek internal tetap bisa dipakai.",
     "form.subtitle": "Lengkapi informasi berikut untuk memverifikasi sertifikat Anda",
     "form.name": "Nama",
     "form.namePlaceholder": "Masukkan nama",

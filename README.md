@@ -104,6 +104,18 @@ php artisan queue:work --timeout=330
 php artisan schedule:work
 ```
 
+## Menjalankan di server dengan Docker
+
+```bash
+cp .env.example .env    # lalu isi, petunjuknya ada di dalamnya
+docker compose up -d --build
+docker compose exec laravel php artisan db:seed --class=DemoSeeder --force
+```
+
+Situs ada di port 8080 dan harus dibuka lewat HTTPS, jadi taruh di belakang proxy yang menyediakannya. Layanan AI
+dan database tidak dibuka ke luar. Data contohnya fiktif: acara "Webinar Keamanan Data dan Kecerdasan Buatan"
+dengan NIM `0000000001` (Budi Santoso), dan admin `admin@contoh.id` dengan `ADMIN_PASSWORD` dari `.env`.
+
 ## Tes
 
 ```bash

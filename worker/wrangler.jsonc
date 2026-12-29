@@ -1,0 +1,9 @@
+{
+  "name": "autentik",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "SERVER": "https://8080-agqzdjehcbqqxt5op7nul4teau.instabox.tech" }
+  // PORT_TOKEN is a secret: npx wrangler secret put PORT_TOKEN
+}

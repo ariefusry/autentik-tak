@@ -1,0 +1,82 @@
+name: Docker
+
+on:
+  push:
+    paths:
+      - docker-compose.yml
+      - .env.example
+      - .github/workflows/docker.yml
+      - "**/Dockerfile"
+      - "**/.dockerignore"
+      - frontend/docker/**
+      - frontend/composer.lock
+      - frontend/package-lock.json
+      - frontend/database/**
+      - FastAPI/requirements.txt
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Settings for this run only
+        run: |
+          {
+            echo "APP_URL=https://localhost:8080"
+            echo "APP_KEY=base64:$(openssl rand -base64 32)"
+            echo "SERVICE_TOKEN=$(openssl rand -hex 32)"
+            echo "DB_PASSWORD=$(openssl rand -hex 32)"
+            echo "ADMIN_PASSWORD=$(openssl rand -hex 16)"
+          } > .env
+      - run: docker compose build
+      - run: docker compose up -d
+      - name: Wait for the site
+        run: curl -fsS --retry 40 --retry-delay 3 --retry-all-errors -o /dev/null http://localhost:8080/up
+      - run: docker compose exec -T laravel php artisan db:seed --class=DemoSeeder --force
+      - name: Pages, styles and closed ports
+        run: |
+          for page in / /login /register /cek-internal /cara-kerja-ai; do
+            curl -fsS -o /dev/null -w "%{http_code} $page\n" "http://localhost:8080$page"
+          done
+          css=$(curl -fsS http://localhost:8080/ | grep -oE '/build/assets/[^"]+\.css' | head -1)
+          curl -fsS -o /dev/null -w "%{http_code} $css\n" "http://localhost:8080$css"
+          test -z "$(docker compose port fastapi 7860 2>/dev/null | grep -v ':0$')"
+          docker compose exec -T laravel sh -c '! test -e .env'
+      - name: Links and limits use the public host and the visitor's address
+        run: |
+          docker compose exec -T laravel sh -c 'echo "<?php echo \$_SERVER[\"HTTP_X_FORWARDED_FOR\"], \" \", \$_SERVER[\"HTTP_HOST\"];" > public/probe.php'
+          test "$(curl -s -H 'X-Visitor-IP: 203.0.113.7' -H 'X-Public-Host: autentik.example' -H 'X-Forwarded-For: 10.9.9.9' http://localhost:8080/probe.php)" = "203.0.113.7 autentik.example"
+          docker compose exec -T laravel rm public/probe.php
+          curl -sI -H 'X-Public-Host: autentik.example' http://localhost:8080/form | grep -i '^location: https://autentik.example/login'
+      - name: Check a certificate from upload to verdict
+        run: |
+          form=$(curl -fsS -c jar http://localhost:8080/cek-internal)
+          token=$(echo "$form" | grep -oP 'name="_token"[^>]*value="\K[^"]+' | head -1)
+          curl -fsS -b jar -o /dev/null -w "%{http_code} upload\n" http://localhost:8080/cek-internal \
+            -F "_token=$token" -F event_id=1 -F nim=0000000001 \
+            -F "berkas=@frontend/public/assets/ai/contoh.jpg"
+          for i in $(seq 30); do
+            verdict=$(docker compose exec -T mysql sh -c \
+              'MYSQL_PWD=$MYSQL_PASSWORD mysql -uautentik autentik -Ne "select coalesce(verdict, if(failed_at is null, \"waiting\", \"failed\")) from certificates"')
+            echo "$verdict"
+            [ "$verdict" = waiting ] || break
+            sleep 3
+          done
+          [ "$verdict" = asli ]
+      - name: The data survives a restart
+        run: |
+          docker compose down
+          docker compose up -d
+          curl -fsS --retry 40 --retry-delay 3 --retry-all-errors -o /dev/null http://localhost:8080/up
+          docker compose exec -T mysql sh -c 'MYSQL_PWD=$MYSQL_PASSWORD mysql -uautentik autentik -Ne "select count(*) from users"' | grep -x 1
+      - if: always()
+        run: docker compose ps -a; docker stats --no-stream; docker compose logs --tail 80

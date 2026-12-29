@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Certificate;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
 use App\Jobs\VerifyCertificateJob; // Job baru
@@ -76,6 +77,10 @@ class CertificateController extends Controller
             return back()->withErrors(['tanggal' => 'Tanggal Kegiatan atau Tanggal Mulai dan Selesai harus diisi.'])->withInput();
         }
 
+        if ($message = $this->externalLimitReached()) {
+            return back()->withErrors(['limit' => $message])->withInput();
+        }
+
         // EXTERNAL CERTIFICATE - DISPATCH JOB
         $file = $request->file('berkas');
         $path = $file->store('certificates', 'r2');
@@ -100,6 +105,29 @@ class CertificateController extends Controller
 
         return redirect()
             ->route('result.show', $certificate->id);
+    }
+
+    /** Counts this check, or says why it has to wait. A form with errors does not count. */
+    private function externalLimitReached(): ?string
+    {
+        $limits = [
+            ['external-check:user:' . Auth::id(), config('services.external_checks.per_hour'), 3600, 'form.limitUser'],
+            ['external-check:site', config('services.external_checks.site_per_day'), 86400, 'form.limitSite'],
+        ];
+        $limits = array_filter($limits, fn ($limit) => $limit[1] > 0);
+
+        foreach ($limits as [$key, $max, , $message]) {
+            if (RateLimiter::tooManyAttempts($key, $max)) {
+                $wait = RateLimiter::availableIn($key);
+
+                return __($message, ['max' => $max, 'minutes' => (int) ceil($wait / 60), 'hours' => (int) ceil($wait / 3600)]);
+            }
+        }
+        foreach ($limits as [$key, , $seconds]) {
+            RateLimiter::hit($key, $seconds);
+        }
+
+        return null;
     }
 
     public function history()
