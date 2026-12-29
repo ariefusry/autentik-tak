@@ -111,6 +111,8 @@
     "about.proCard3Desc": "Check your own certificate before you submit it.",
 
     "form.title": "Input Form",
+    "form.limitUser": "Each account can run :max external checks per hour. Try again in :minutes minutes.",
+    "form.limitSite": "This site has used its external checks for today. Try again in :hours hours. Internal checks still work.",
     "form.subtitle": "Complete the following information to verify your certificate",
     "form.name": "Name",
     "form.namePlaceholder": "Enter name",

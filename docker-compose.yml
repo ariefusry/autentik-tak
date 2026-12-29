@@ -30,6 +30,9 @@ services:
       FASTAPI_URL: http://fastapi:7860
       FASTAPI_TOKEN: ${SERVICE_TOKEN}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # One check uses up to 2 searches, and Tavily's free plan has 1,000 a month
+      EXTERNAL_CHECKS_PER_HOUR: 5
+      EXTERNAL_CHECKS_SITE_PER_DAY: 15
     volumes:
       - uploads:/var/www/storage/app
     depends_on:
