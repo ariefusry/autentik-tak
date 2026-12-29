@@ -1,10 +1,12 @@
-# AUTENTIK
+<h1><img src="docs/logo/banner.png" width="340" alt="AUTENTIK, Platform Verifikasi Kredensial"></h1>
 
 [![Tests](https://github.com/ariefusry/autentik-tak/actions/workflows/tests.yml/badge.svg)](https://github.com/ariefusry/autentik-tak/actions/workflows/tests.yml)
 
 Situs untuk memeriksa keaslian sertifikat kegiatan mahasiswa. AUTENTIK membaca isi sertifikat, mencari bukti
 bahwa acaranya memang ada, dan memeriksa apakah gambarnya pernah disunting. Proyek ini nonkomersial dan dibuat
 sebagai portofolio penerapan machine learning di sebuah situs web.
+
+**Coba langsung:** https://autentik.riez.workers.dev
 
 ![Beranda AUTENTIK](docs/images/beranda.jpg)
 
