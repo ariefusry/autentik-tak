@@ -4,7 +4,7 @@ FROM php:8.2-fpm
 RUN apt-get update && apt-get install -y \
     git unzip libpng-dev libonig-dev libxml2-dev libzip-dev \
     nginx curl supervisor \
-    && docker-php-ext-install pdo_mysql mbstring bcmath gd zip \
+    && docker-php-ext-install pdo_mysql mbstring bcmath gd zip pcntl \
     && rm -rf /var/lib/apt/lists/*
 
 # 2. Node.js (Layer terpisah agar tidak di-rebuild terus)
@@ -24,7 +24,7 @@ WORKDIR /var/www
 # 5. Optimasi Node Dependencies (Caching)
 # Copy hanya package file dulu agar 'npm install' tidak jalan ulang setiap ada perubahan kode PHP
 COPY package.json package-lock.json ./
-RUN npm install
+RUN npm ci
 
 # 6. Optimasi PHP Dependencies (Caching)
 # Tambahkan --no-scripts agar tidak mencari file 'artisan' yang belum di-copy
@@ -60,12 +60,8 @@ RUN ln -sf /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
 
 COPY ./docker/supervisor.conf /etc/supervisor/conf.d/supervisord.conf
 
-# 12. Environment Setup
-RUN php -r "file_exists('.env') || copy('.env.example', '.env');"
-RUN php artisan config:clear && php artisan route:clear && php artisan view:clear
-
 EXPOSE 8080
 
-# 13. Execution
-# storage:link dipindah ke CMD agar berjalan saat container dinyalakan (runtime)
-CMD ["sh", "-c", "php artisan storage:link && supervisord -c /etc/supervisor/conf.d/supervisord.conf"]
+# 12. Execution
+# storage:link dan migrate dijalankan saat container dinyalakan (runtime)
+CMD ["sh", "-c", "php artisan storage:link --force && php artisan migrate --force && exec supervisord -c /etc/supervisor/conf.d/supervisord.conf"]
